@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:finzy/core/utils/formatters.dart';
 import 'package:finzy/main.dart';
@@ -192,7 +192,7 @@ void main() {
   });
 
   group('Finzy 6-Screen UI', () {
-    testWidgets('navigates across Home, History, Analytics, Settings & Category Manager', (
+    testWidgets('navigates across Home, Analytics, History, Settings & Category Manager', (
       WidgetTester tester,
     ) async {
       final store = InMemoryFinzyStore();
@@ -200,8 +200,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Screen 1: Home Dashboard
-      expect(find.text('Finzy'), findsOneWidget);
-      expect(find.text('Net Balance'), findsOneWidget);
+      expect(find.text('Hello, Shivam'), findsOneWidget);
+      expect(find.text('Total Balance'), findsOneWidget);
       expect(find.text('₹48,750'), findsOneWidget);
       expect(find.text('Recent Transactions'), findsOneWidget);
       expect(find.text('Zomato'), findsOneWidget);
@@ -214,29 +214,28 @@ void main() {
       await tester.tap(find.byIcon(Icons.close_rounded));
       await tester.pumpAndSettle();
 
+      // Screen 4: Analytics
+      await tester.tap(find.byTooltip('Analytics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Analytics & Insights'), findsOneWidget);
+      expect(find.text('Income vs Expense'), findsOneWidget);
+      expect(find.text('Top Spending Category'), findsOneWidget);
+
       // Screen 2: History
-      await tester.tap(find.text('History'));
+      await tester.tap(find.byTooltip('History'));
       await tester.pumpAndSettle();
       expect(find.text('Transactions'), findsOneWidget);
-      expect(find.text('2 entries'), findsOneWidget);
-
-      // Screen 4: Analytics
-      await tester.tap(find.text('Analytics'));
-      await tester.pumpAndSettle();
-      expect(find.text('Expense Breakdown'), findsOneWidget);
-      expect(find.text('Monthly Comparison'), findsOneWidget);
-      expect(find.text('Top Spending Categories'), findsOneWidget);
 
       // Screen 5: Settings & Screen 6: Category Manager
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Settings & Backup'), findsOneWidget);
-      expect(find.text('Export to CSV'), findsOneWidget);
-      expect(find.text('Restore Local Backup'), findsOneWidget);
+      expect(find.text('Settings & Profile'), findsOneWidget);
+      expect(find.text('Export to CSV / Excel'), findsOneWidget);
+      expect(find.text('Restore Data'), findsOneWidget);
 
       await tester.tap(find.text('Manage Categories'));
       await tester.pumpAndSettle();
-      expect(find.text('Category Manager'), findsOneWidget);
+      expect(find.text('Manage Categories'), findsOneWidget);
       expect(find.text('Food & Dining'), findsOneWidget);
     });
 

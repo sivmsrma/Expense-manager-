@@ -10,10 +10,14 @@ class FinzyStore extends ChangeNotifier {
   List<CategoryModel> _categories = [];
   List<TransactionModel> _transactions = [];
   bool _isLoading = true;
+  String _defaultPaymentMode = 'UPI';
+  String _userName = 'Shivam';
 
   List<CategoryModel> get categories => List.unmodifiable(_categories);
   List<TransactionModel> get transactions => List.unmodifiable(_transactions);
   bool get isLoading => _isLoading;
+  String get defaultPaymentMode => _defaultPaymentMode;
+  String get userName => _userName;
 
   List<CategoryModel> get expenseCategories =>
       categories.where((c) => c.type == 'expense').toList();
@@ -28,6 +32,19 @@ class FinzyStore extends ChangeNotifier {
 
   CategoryModel? categoryFor(int? categoryId) =>
       categoryId == null ? null : categoryById[categoryId];
+
+  void setDefaultPaymentMode(String mode) {
+    if (_defaultPaymentMode == mode) return;
+    _defaultPaymentMode = mode;
+    notifyListeners();
+  }
+
+  void setUserName(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || _userName == trimmed) return;
+    _userName = trimmed;
+    notifyListeners();
+  }
 
   Future<void> loadAll() async {
     _isLoading = true;

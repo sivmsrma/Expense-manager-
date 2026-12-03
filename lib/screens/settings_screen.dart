@@ -39,29 +39,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _exportJson() async {
-    setState(() => _isBusy = true);
-    try {
-      await BackupService.exportJsonBackup();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('JSON backup failed: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isBusy = false);
-    }
-  }
+  Future<void> _showBackupFormatSheet() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppTheme.cardWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Export Local Backup',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Save a copy to Files, Drive, or another device.',
+                style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                leading: const Icon(
+                  Icons.data_object_rounded,
+                  color: Color(0xFF42A5F5),
+                ),
+                title: const Text('JSON Backup (.json)'),
+                subtitle: const Text('Portable human-readable backup'),
+                onTap: () => Navigator.of(ctx).pop('json'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.storage_rounded,
+                  color: AppTheme.primaryCoral,
+                ),
+                title: const Text('SQLite Database (.db)'),
+                subtitle: const Text('Raw local SQLite database file'),
+                onTap: () => Navigator.of(ctx).pop('db'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
-  Future<void> _exportDb() async {
+    if (choice == null || !mounted) return;
     setState(() => _isBusy = true);
     try {
-      await BackupService.exportSqliteBackup();
+      if (choice == 'json') {
+        await BackupService.exportJsonBackup();
+      } else {
+        await BackupService.exportSqliteBackup();
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('SQLite export failed: $e')),
+          SnackBar(content: Text('Backup export failed: $e')),
         );
       }
     } finally {
@@ -76,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Restore Backup?'),
+        title: const Text('Restore Data?'),
         content: Text(
           'Restoring "${picked.name}" will replace your current local categories and transactions. Continue?',
         ),
@@ -122,6 +163,105 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _pickDefaultPaymentMode(FinzyStore store) async {
+    const modes = ['UPI', 'Cash', 'Card', 'Bank'];
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppTheme.cardWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Default Payment Mode',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textDark,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ...modes.map(
+                (mode) => ListTile(
+                  title: Text(mode),
+                  trailing: store.defaultPaymentMode == mode
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: AppTheme.primaryPurple,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(ctx).pop(mode),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen != null) {
+      store.setDefaultPaymentMode(chosen);
+    }
+  }
+
+  Future<void> _showStorageDialog(FinzyStore store) async {
+    final info = await BackupService.getStorageInfo();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Local Storage & Privacy'),
+        content: Text(
+          '• Storage Engine: On-device SQLite\n'
+          '• Categories: ${info.categoryCount}\n'
+          '• Transactions: ${info.transactionCount}\n'
+          '• Database Size: ${info.formattedSize}\n\n'
+          'Finzy is 100% offline. No data ever leaves your phone unless you explicitly export or share a backup.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editUserName(FinzyStore store) async {
+    final controller = TextEditingController(text: store.userName);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Display Name'),
+        content: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Enter your name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result != null) {
+      store.setUserName(result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = FinzyScope.of(context);
@@ -130,29 +270,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Stack(
         children: [
           ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
             children: [
-              const Text(
-                'Settings & Backup',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.textDark,
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Manage Categories
-              const _SectionHeader(title: 'Customization'),
-              const SizedBox(height: 8),
-              _SettingsCard(
+              // Header: Settings & Profile + Purple Avatar
+              Row(
                 children: [
-                  _SettingsTile(
-                    icon: Icons.category_rounded,
+                  const Expanded(
+                    child: Text(
+                      'Settings & Profile',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => _editUserName(store),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryPurple.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.person_rounded,
+                        color: AppTheme.primaryPurple,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Card 1: Preferences
+              _SettingsSectionCard(
+                title: 'Preferences',
+                children: [
+                  _SettingsRow(
+                    icon: Icons.grid_view_rounded,
                     iconColor: AppTheme.primaryPurple,
                     title: 'Manage Categories',
-                    subtitle:
-                        '${store.expenseCategories.length} Expense • ${store.incomeCategories.length} Income',
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -161,90 +321,116 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       );
                     },
                   ),
+                  const Divider(height: 1, indent: 60),
+                  _SettingsRow(
+                    icon: Icons.credit_card_rounded,
+                    iconColor: AppTheme.primaryCoral,
+                    title: 'Default Payment Mode',
+                    trailingText: store.defaultPaymentMode,
+                    onTap: () => _pickDefaultPaymentMode(store),
+                  ),
+                  const Divider(height: 1, indent: 60),
+                  _SettingsRow(
+                    icon: Icons.currency_rupee_rounded,
+                    iconColor: AppTheme.incomeGreen,
+                    title: 'Currency',
+                    trailingText: 'Indian Rupee (₹ INR)',
+                    onTap: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Currency is configured to ₹ INR (en_IN).',
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
-              // Export & Local Backup
-              const _SectionHeader(title: 'Export & Backup'),
-              const SizedBox(height: 8),
-              _SettingsCard(
+              // Card 2: Data & Backup
+              _SettingsSectionCard(
+                title: 'Data & Backup',
                 children: [
-                  _SettingsTile(
+                  _SettingsRow(
                     icon: Icons.table_chart_rounded,
-                    iconColor: AppTheme.incomeGreen,
-                    title: 'Export to CSV',
-                    subtitle: 'Share spreadsheet for Excel or Google Sheets',
+                    iconColor: const Color(0xFF26A69A),
+                    title: 'Export to CSV / Excel',
                     onTap: _isBusy ? null : () => _exportCsv(store),
                   ),
-                  const Divider(height: 1, indent: 68),
-                  _SettingsTile(
-                    icon: Icons.data_object_rounded,
+                  const Divider(height: 1, indent: 60),
+                  _SettingsRow(
+                    icon: Icons.backup_rounded,
                     iconColor: const Color(0xFF42A5F5),
-                    title: 'Export JSON Backup',
-                    subtitle: 'Full portable backup for switching devices',
-                    onTap: _isBusy ? null : _exportJson,
+                    title: 'Local Backup (JSON / DB)',
+                    onTap: _isBusy ? null : _showBackupFormatSheet,
                   ),
-                  const Divider(height: 1, indent: 68),
-                  _SettingsTile(
-                    icon: Icons.storage_rounded,
-                    iconColor: AppTheme.primaryCoral,
-                    title: 'Export SQLite Database (.db)',
-                    subtitle: 'Raw local database snapshot',
-                    onTap: _isBusy ? null : _exportDb,
-                  ),
-                  const Divider(height: 1, indent: 68),
-                  _SettingsTile(
-                    icon: Icons.restore_page_rounded,
-                    iconColor: const Color(0xFFFFA726),
-                    title: 'Restore Local Backup',
-                    subtitle: 'Import a saved .json or .db backup file',
+                  const Divider(height: 1, indent: 60),
+                  _SettingsRow(
+                    icon: Icons.history_rounded,
+                    iconColor: const Color(0xFFFFB74D),
+                    title: 'Restore Data',
                     onTap: _isBusy ? null : () => _restoreBackup(store),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
-              // Currency & Storage Info
-              const _SectionHeader(title: 'App & Storage Info'),
-              const SizedBox(height: 8),
-              FutureBuilder<StorageInfo>(
-                future: BackupService.getStorageInfo(),
-                builder: (context, snapshot) {
-                  final info = snapshot.data;
-                  return _SettingsCard(
-                    children: [
-                      const _SettingsTile(
-                        icon: Icons.currency_rupee_rounded,
-                        iconColor: AppTheme.incomeGreen,
-                        title: 'Currency Format',
-                        subtitle: '₹ INR (Indian Numbering • en_IN)',
-                      ),
-                      const Divider(height: 1, indent: 68),
-                      _SettingsTile(
-                        icon: Icons.sd_storage_rounded,
-                        iconColor: AppTheme.primaryPurple,
-                        title: 'Local SQLite Storage',
-                        subtitle: info == null
-                            ? '${store.transactions.length} transactions • ${store.categories.length} categories'
-                            : '${info.transactionCount} transactions • ${info.categoryCount} categories • ${info.formattedSize}',
-                      ),
-                      const Divider(height: 1, indent: 68),
-                      const _SettingsTile(
-                        icon: Icons.lock_rounded,
-                        iconColor: Color(0xFF26A69A),
-                        title: '100% Offline Privacy',
-                        subtitle: 'All data stays strictly on your device',
-                      ),
-                    ],
-                  );
-                },
+              // Card 3: App Info & Appearance
+              _SettingsSectionCard(
+                title: 'App Info & Appearance',
+                children: [
+                  _SettingsRow(
+                    icon: Icons.palette_rounded,
+                    iconColor: AppTheme.primaryPurple,
+                    title: 'App Theme',
+                    trailingText: 'Light Mode',
+                    onTap: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Finzy uses Bright Light Mode.'),
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1, indent: 60),
+                  _SettingsRow(
+                    icon: Icons.sd_storage_rounded,
+                    iconColor: const Color(0xFF26A69A),
+                    title: 'Storage & Privacy',
+                    trailingText: '${store.transactions.length} txns',
+                    onTap: () => _showStorageDialog(store),
+                  ),
+                  const Divider(height: 1, indent: 60),
+                  _SettingsRow(
+                    icon: Icons.favorite_rounded,
+                    iconColor: const Color(0xFFEC407A),
+                    title: 'About & Support',
+                    onTap: () {
+                      showAboutDialog(
+                        context: context,
+                        applicationName: 'Finzy',
+                        applicationVersion: '1.0.0',
+                        applicationLegalese:
+                            '100% Offline Local-First Expense Manager',
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              const Center(
+                child: Text(
+                  'Version 1.0.0 • Made with Flutter',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                ),
               ),
             ],
           ),
           if (_isBusy)
             Container(
-              color: Colors.black.withValues(alpha: 0.15),
+              color: Colors.black.withValues(alpha: 0.14),
               child: const Center(child: CircularProgressIndicator()),
             ),
         ],
@@ -253,31 +439,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
+class _SettingsSectionCard extends StatelessWidget {
   final String title;
-
-  const _SectionHeader({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.bold,
-          color: AppTheme.textMuted,
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingsCard extends StatelessWidget {
   final List<Widget> children;
 
-  const _SettingsCard({required this.children});
+  const _SettingsSectionCard({required this.title, required this.children});
 
   @override
   Widget build(BuildContext context) {
@@ -288,23 +454,39 @@ class _SettingsCard extends StatelessWidget {
         boxShadow: AppTheme.softCardShadow,
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(children: children),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
+              ),
+            ),
+          ),
+          ...children,
+        ],
+      ),
     );
   }
 }
 
-class _SettingsTile extends StatelessWidget {
+class _SettingsRow extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final String title;
-  final String subtitle;
+  final String? trailingText;
   final VoidCallback? onTap;
 
-  const _SettingsTile({
+  const _SettingsRow({
     required this.icon,
     required this.iconColor,
     required this.title,
-    required this.subtitle,
+    this.trailingText,
     this.onTap,
   });
 
@@ -312,35 +494,42 @@ class _SettingsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: Container(
-        width: 42,
-        height: 42,
+        width: 34,
+        height: 34,
         decoration: BoxDecoration(
           color: iconColor.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(icon, color: iconColor, size: 22),
+        child: Icon(icon, color: iconColor, size: 19),
       ),
       title: Text(
         title,
         style: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          fontSize: 14,
           color: AppTheme.textDark,
         ),
       ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (trailingText != null) ...[
+            Text(
+              trailingText!,
+              style: const TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
+            ),
+            const SizedBox(width: 4),
+          ],
+          const Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: AppTheme.textMuted,
+          ),
+        ],
       ),
-      trailing: onTap != null
-          ? const Icon(
-              Icons.chevron_right_rounded,
-              color: AppTheme.textMuted,
-            )
-          : null,
     );
   }
 }
-

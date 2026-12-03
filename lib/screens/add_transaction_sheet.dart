@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
@@ -56,10 +56,10 @@ class AddTransactionSheet extends StatefulWidget {
 
 class _AddTransactionSheetState extends State<AddTransactionSheet> {
   static const List<({String label, IconData icon})> _paymentModes = [
-    (label: 'UPI', icon: Icons.qr_code_scanner_rounded),
-    (label: 'Cash', icon: Icons.payments_rounded),
-    (label: 'Card', icon: Icons.credit_card_rounded),
-    (label: 'Bank', icon: Icons.account_balance_rounded),
+    (label: 'UPI', icon: Icons.arrow_circle_right_outlined),
+    (label: 'Cash', icon: Icons.payments_outlined),
+    (label: 'Card', icon: Icons.credit_card_outlined),
+    (label: 'Bank', icon: Icons.account_balance_outlined),
   ];
 
   late final TextEditingController _amountController;
@@ -67,12 +67,12 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
   late String _selectedType;
   int? _selectedCategoryId;
-  late String _selectedPaymentMode;
+  String? _selectedPaymentMode;
   late DateTime _selectedDate;
   String? _merchantName;
   String? _paymentApp;
   bool _isSaving = false;
-  bool _didInitCategory = false;
+  bool _didInit = false;
 
   bool get _isEditing => widget.existingTransaction != null;
 
@@ -82,10 +82,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final existing = widget.existingTransaction;
 
     _selectedType = existing?.type ?? widget.initialType ?? 'expense';
-    _selectedPaymentMode =
-        existing?.paymentMode ??
-        widget.initialPaymentMode ??
-        (widget.initialApp != null ? 'UPI' : 'UPI');
+    _selectedPaymentMode = existing?.paymentMode ?? widget.initialPaymentMode;
     _selectedDate = existing?.date ?? DateTime.now();
     _selectedCategoryId = existing?.categoryId;
     _merchantName = existing?.merchantName ?? widget.initialMerchant;
@@ -110,8 +107,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_didInitCategory) {
-      _didInitCategory = true;
+    if (!_didInit) {
+      _didInit = true;
+      _selectedPaymentMode ??= widget.initialApp != null
+          ? 'UPI'
+          : FinzyScope.of(context).defaultPaymentMode;
       _ensureValidCategorySelected();
     }
   }
@@ -132,8 +132,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       _selectedCategoryId = null;
       return;
     }
-    final exists = list.any((c) => c.id == _selectedCategoryId);
-    if (!exists) {
+    if (!list.any((c) => c.id == _selectedCategoryId)) {
       _selectedCategoryId = list.first.id;
     }
   }
@@ -184,7 +183,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final parsedAmount = double.tryParse(rawAmount);
     if (parsedAmount == null || parsedAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid amount greater than 0')),
+        const SnackBar(
+          content: Text('Please enter a valid amount greater than 0'),
+        ),
       );
       return;
     }
@@ -200,7 +201,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         amount: parsedAmount,
         type: _selectedType,
         categoryId: _selectedCategoryId,
-        paymentMode: _selectedPaymentMode,
+        paymentMode: _selectedPaymentMode ?? 'UPI',
         paymentApp: _paymentApp,
         merchantName: _merchantName,
         note: noteText.isEmpty ? null : noteText,
@@ -223,9 +224,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         Navigator.of(context).pop();
       }
     } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -239,7 +238,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
     return Container(
       decoration: const BoxDecoration(
-        color: AppTheme.bgLight,
+        color: AppTheme.cardWhite,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -249,26 +248,22 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
+            // Header: Back arrow, Centered Title, Close X
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  _isEditing ? 'Edit Transaction' : 'Add Transaction',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textDark,
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+                Expanded(
+                  child: Text(
+                    _isEditing ? 'Edit Transaction' : 'Add Transaction',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textDark,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -277,28 +272,25 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
-            // Top Toggle: Expense / Income
+            // Top Segmented Toggle: Expense / Income
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: AppTheme.softCardShadow,
+                color: const Color(0xFFF1F3F6),
+                borderRadius: BorderRadius.circular(26),
               ),
               child: Row(
                 children: [
-                  _TypeToggleButton(
+                  _SegmentPill(
                     label: 'Expense',
-                    icon: Icons.arrow_upward_rounded,
                     isSelected: _selectedType == 'expense',
-                    activeColor: AppTheme.expenseRed,
+                    activeColor: const Color(0xFFF26B5B),
                     onTap: () => _onTypeChanged('expense'),
                   ),
-                  _TypeToggleButton(
+                  _SegmentPill(
                     label: 'Income',
-                    icon: Icons.arrow_downward_rounded,
                     isSelected: _selectedType == 'income',
                     activeColor: AppTheme.incomeGreen,
                     onTap: () => _onTypeChanged('income'),
@@ -308,44 +300,29 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             ),
             const SizedBox(height: 18),
 
-            // Bold ₹ Amount Input
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              decoration: BoxDecoration(
-                color: AppTheme.cardWhite,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: AppTheme.softCardShadow,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Amount',
-                    style: TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        '₹',
-                        style: TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.bold,
-                          color: _selectedType == 'expense'
-                              ? AppTheme.expenseRed
-                              : AppTheme.incomeGreen,
-                        ),
+            // Centered Bold ₹ Amount Input
+            Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Text(
+                      '₹',
+                      style: TextStyle(
+                        fontSize: 40,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textDark,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
+                    ),
+                    const SizedBox(width: 4),
+                    IntrinsicWidth(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 64),
                         child: TextField(
                           controller: _amountController,
                           autofocus: !_isEditing && widget.initialAmount == null,
+                          textAlign: TextAlign.center,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -355,7 +332,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                             ),
                           ],
                           style: const TextStyle(
-                            fontSize: 34,
+                            fontSize: 40,
                             fontWeight: FontWeight.bold,
                             color: AppTheme.textDark,
                           ),
@@ -363,7 +340,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                             hintText: '0',
                             hintStyle: TextStyle(
                               color: Color(0xFFCBD5E1),
-                              fontSize: 34,
+                              fontSize: 40,
                               fontWeight: FontWeight.bold,
                             ),
                             border: InputBorder.none,
@@ -374,40 +351,48 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  if (_merchantName != null || _paymentApp != null) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        if (_merchantName != null && _merchantName!.isNotEmpty)
-                          Chip(
-                            avatar: const Icon(Icons.storefront_rounded, size: 16),
-                            label: Text(_merchantName!),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        if (_paymentApp != null && _paymentApp!.isNotEmpty)
-                          Chip(
-                            avatar: const Icon(Icons.apps_rounded, size: 16),
-                            label: Text(_paymentApp!),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                      ],
                     ),
                   ],
+                ),
+                const Text(
+                  'Amount',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (_merchantName != null || _paymentApp != null) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      if (_merchantName != null && _merchantName!.isNotEmpty)
+                        Chip(
+                          avatar: const Icon(Icons.storefront_rounded, size: 15),
+                          label: Text(_merchantName!),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      if (_paymentApp != null && _paymentApp!.isNotEmpty)
+                        Chip(
+                          avatar: const Icon(Icons.apps_rounded, size: 15),
+                          label: Text(_paymentApp!),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
                 ],
-              ),
+              ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
 
-            // Category Picker
+            // Category 3-column pastel card grid
             const Text(
               'Category',
               style: TextStyle(
-                color: AppTheme.textDark,
                 fontSize: 14,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
               ),
             ),
             const SizedBox(height: 10),
@@ -415,39 +400,40 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  'No categories available for this type.',
+                  'No categories available.',
                   style: TextStyle(color: AppTheme.textMuted),
                 ),
               )
             else
-              SizedBox(
-                height: 102,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: categories.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) {
-                    final cat = categories[index];
-                    final isSelected = cat.id == _selectedCategoryId;
-                    return _CategoryPickerCard(
-                      category: cat,
-                      isSelected: isSelected,
-                      onTap: () {
-                        setState(() => _selectedCategoryId = cat.id);
-                      },
-                    );
-                  },
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.06,
                 ),
+                itemCount: categories.length,
+                itemBuilder: (context, index) {
+                  final cat = categories[index];
+                  final isSelected = cat.id == _selectedCategoryId;
+                  return _PastelCategoryGridTile(
+                    category: cat,
+                    isSelected: isSelected,
+                    onTap: () => setState(() => _selectedCategoryId = cat.id),
+                  );
+                },
               ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
 
             // Payment Mode Chips
             const Text(
               'Payment Mode',
               style: TextStyle(
-                color: AppTheme.textDark,
                 fontSize: 14,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
               ),
             ),
             const SizedBox(height: 10),
@@ -459,34 +445,37 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        setState(() => _selectedPaymentMode = mode.label);
-                      },
+                      onTap: () =>
+                          setState(() => _selectedPaymentMode = mode.label),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(vertical: 9),
                         decoration: BoxDecoration(
-                          gradient: isSelected ? AppTheme.primaryGradient : null,
-                          color: isSelected ? null : AppTheme.cardWhite,
+                          color: isSelected
+                              ? const Color(0xFFF26B5B)
+                              : AppTheme.cardWhite,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: isSelected
-                                ? Colors.transparent
-                                : Colors.grey.shade200,
+                                ? const Color(0xFFF26B5B)
+                                : Colors.grey.shade300,
                           ),
                         ),
-                        child: Column(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
                               mode.icon,
-                              size: 18,
-                              color: isSelected ? Colors.white : AppTheme.textMuted,
+                              size: 15,
+                              color: isSelected
+                                  ? Colors.white
+                                  : AppTheme.textDark,
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(width: 4),
                             Text(
                               mode.label,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: isSelected
                                     ? Colors.white
@@ -501,84 +490,85 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                 );
               }).toList(),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
 
-            // Date Picker & Note
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: _pickDate,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cardWhite,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.calendar_today_rounded,
-                            size: 18,
-                            color: AppTheme.primaryPurple,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              DateFormatter.formatGroupHeader(_selectedDate) ==
-                                      'Today'
-                                  ? 'Today (${DateFormatter.formatFullDate(_selectedDate)})'
-                                  : DateFormatter.formatFullDate(_selectedDate),
-                              style: const TextStyle(
-                                color: AppTheme.textDark,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: AppTheme.textMuted,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            // Note / Description
+            const Text(
+              'Note / Description',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             TextField(
               controller: _noteController,
               textInputAction: TextInputAction.done,
               maxLength: 100,
               decoration: const InputDecoration(
-                hintText: 'Add a note (e.g. Lunch with team)',
-                prefixIcon: Icon(
-                  Icons.edit_note_rounded,
-                  color: AppTheme.textMuted,
-                ),
+                hintText: 'Dinner with friends at café',
                 counterText: '',
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Date
+            const Text(
+              'Date',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
+              ),
+            ),
+            const SizedBox(height: 8),
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: _pickDate,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardWhite,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      size: 18,
+                      color: AppTheme.textDark,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      DateFormatter.formatGroupHeader(_selectedDate),
+                      style: const TextStyle(
+                        color: AppTheme.textDark,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 20),
 
             // Gradient Save Button
             Container(
-              height: 54,
+              height: 52,
               decoration: BoxDecoration(
                 gradient: AppTheme.primaryGradient,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
                     color: AppTheme.primaryCoral.withValues(alpha: 0.3),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
                   ),
                 ],
               ),
@@ -588,7 +578,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   backgroundColor: Colors.transparent,
                   shadowColor: Colors.transparent,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                 ),
                 child: _isSaving
@@ -617,16 +607,14 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   }
 }
 
-class _TypeToggleButton extends StatelessWidget {
+class _SegmentPill extends StatelessWidget {
   final String label;
-  final IconData icon;
   final bool isSelected;
   final Color activeColor;
   final VoidCallback onTap;
 
-  const _TypeToggleButton({
+  const _SegmentPill({
     required this.label,
-    required this.icon,
     required this.isSelected,
     required this.activeColor,
     required this.onTap,
@@ -639,29 +627,19 @@ class _TypeToggleButton extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 11),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: isSelected ? activeColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(22),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: isSelected ? Colors.white : AppTheme.textMuted,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : AppTheme.textMuted,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : AppTheme.textMuted,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),
@@ -669,12 +647,12 @@ class _TypeToggleButton extends StatelessWidget {
   }
 }
 
-class _CategoryPickerCard extends StatelessWidget {
+class _PastelCategoryGridTile extends StatelessWidget {
   final CategoryModel category;
   final bool isSelected;
   final VoidCallback onTap;
 
-  const _CategoryPickerCard({
+  const _PastelCategoryGridTile({
     required this.category,
     required this.isSelected,
     required this.onTap,
@@ -686,15 +664,14 @@ class _CategoryPickerCard extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        width: 88,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected
-              ? category.color.withValues(alpha: 0.14)
-              : AppTheme.cardWhite,
-          borderRadius: BorderRadius.circular(18),
+          color: category.color.withValues(alpha: isSelected ? 0.2 : 0.12),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? category.color : Colors.grey.shade200,
+            color: isSelected
+                ? category.color
+                : category.color.withValues(alpha: 0.28),
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -702,22 +679,22 @@ class _CategoryPickerCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 42,
-              height: 42,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
-                color: category.color.withValues(alpha: isSelected ? 0.22 : 0.12),
+                color: category.color,
                 shape: BoxShape.circle,
               ),
-              child: Icon(category.icon, color: category.color, size: 22),
+              child: Icon(category.icon, color: Colors.white, size: 20),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               category.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: AppTheme.textDark,
               ),
@@ -728,4 +705,3 @@ class _CategoryPickerCard extends StatelessWidget {
     );
   }
 }
-

@@ -11,30 +11,16 @@ class CategoryManagerScreen extends StatefulWidget {
   State<CategoryManagerScreen> createState() => _CategoryManagerScreenState();
 }
 
-class _CategoryManagerScreenState extends State<CategoryManagerScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
+class _CategoryManagerScreenState extends State<CategoryManagerScreen> {
+  String _activeType = 'expense';
 
   void _openAddCategorySheet(BuildContext context) {
-    final initialType = _tabController.index == 0 ? 'expense' : 'income';
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _AddCategoryBottomSheet(initialType: initialType),
+      builder: (_) => _AddCategoryBottomSheet(initialType: _activeType),
     );
   }
 
@@ -46,7 +32,9 @@ class _CategoryManagerScreenState extends State<CategoryManagerScreen>
     if (category.isDefault || category.id == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Default categories are protected and cannot be deleted.'),
+          content: Text(
+            'Default categories are protected and cannot be deleted.',
+          ),
         ),
       );
       return;
@@ -86,154 +74,248 @@ class _CategoryManagerScreenState extends State<CategoryManagerScreen>
   @override
   Widget build(BuildContext context) {
     final store = FinzyScope.of(context);
+    final categories = _activeType == 'expense'
+        ? store.expenseCategories
+        : store.incomeCategories;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Category Manager'),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: AppTheme.primaryPurple,
-          indicatorWeight: 3,
-          labelColor: AppTheme.primaryPurple,
-          unselectedLabelColor: AppTheme.textMuted,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-          tabs: const [
-            Tab(text: 'Expense'),
-            Tab(text: 'Income'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _CategoryGrid(
-            categories: store.expenseCategories,
-            onDeleteTap: (cat) => _confirmDeleteCategory(context, store, cat),
-          ),
-          _CategoryGrid(
-            categories: store.incomeCategories,
-            onDeleteTap: (cat) => _confirmDeleteCategory(context, store, cat),
-          ),
-        ],
-      ),
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-          gradient: AppTheme.primaryGradient,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primaryCoral.withValues(alpha: 0.35),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
+      backgroundColor: AppTheme.cardWhite,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Header: <- Manage Categories X
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                  const Expanded(
+                    child: Text(
+                      'Manage Categories',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+
+            // Segmented Tab Switcher: Expense | Income
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F3F6),
+                  borderRadius: BorderRadius.circular(26),
+                ),
+                child: Row(
+                  children: [
+                    _TabSegmentPill(
+                      label: 'Expense',
+                      isSelected: _activeType == 'expense',
+                      activeColor: const Color(0xFFF26B5B),
+                      onTap: () => setState(() => _activeType = 'expense'),
+                    ),
+                    _TabSegmentPill(
+                      label: 'Income',
+                      isSelected: _activeType == 'income',
+                      activeColor: AppTheme.incomeGreen,
+                      onTap: () => setState(() => _activeType = 'income'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // 3-Column Colorful Pastel Grid
+            Expanded(
+              child: GridView.builder(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.94,
+                ),
+                itemCount: categories.length,
+                itemBuilder: (context, index) {
+                  final cat = categories[index];
+                  return GestureDetector(
+                    onLongPress: () =>
+                        _confirmDeleteCategory(context, store, cat),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: cat.color.withValues(alpha: 0.13),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: cat.color.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Stack(
+                        children: [
+                          if (!cat.isDefault)
+                            Positioned(
+                              top: 5,
+                              right: 5,
+                              child: GestureDetector(
+                                onTap: () =>
+                                    _confirmDeleteCategory(context, store, cat),
+                                child: Container(
+                                  width: 22,
+                                  height: 22,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.expenseRed
+                                        .withValues(alpha: 0.14),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 13,
+                                    color: AppTheme.expenseRed,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 10,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: cat.color,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      cat.icon,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    cat.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.textDark,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+
+            // Bottom Full-Width Gradient Button: + Add Custom Category
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: Container(
+                width: double.infinity,
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: AppTheme.primaryGradient,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppTheme.primaryCoral.withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: ElevatedButton.icon(
+                  onPressed: () => _openAddCategorySheet(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  icon: const Icon(Icons.add_rounded, color: Colors.white),
+                  label: const Text(
+                    'Add Custom Category',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
-        ),
-        child: FloatingActionButton.extended(
-          onPressed: () => _openAddCategorySheet(context),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          icon: const Icon(Icons.add_rounded, color: Colors.white),
-          label: const Text(
-            'New Category',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
         ),
       ),
     );
   }
 }
 
-class _CategoryGrid extends StatelessWidget {
-  final List<CategoryModel> categories;
-  final ValueChanged<CategoryModel> onDeleteTap;
+class _TabSegmentPill extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final Color activeColor;
+  final VoidCallback onTap;
 
-  const _CategoryGrid({
-    required this.categories,
-    required this.onDeleteTap,
+  const _TabSegmentPill({
+    required this.label,
+    required this.isSelected,
+    required this.activeColor,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.88,
-      ),
-      itemCount: categories.length,
-      itemBuilder: (context, index) {
-        final cat = categories[index];
-        return Container(
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: AppTheme.cardWhite,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: AppTheme.softCardShadow,
+            color: isSelected ? activeColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(22),
           ),
-          child: Stack(
-            children: [
-              Positioned(
-                top: 6,
-                right: 6,
-                child: GestureDetector(
-                  onTap: () => onDeleteTap(cat),
-                  child: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: cat.isDefault
-                          ? Colors.grey.shade100
-                          : AppTheme.expenseRed.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      cat.isDefault
-                          ? Icons.lock_outline_rounded
-                          : Icons.delete_outline_rounded,
-                      size: 14,
-                      color: cat.isDefault
-                          ? AppTheme.textMuted
-                          : AppTheme.expenseRed,
-                    ),
-                  ),
-                ),
-              ),
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 16, 8, 10),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: cat.color.withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(cat.icon, color: cat.color, size: 24),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        cat.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : AppTheme.textMuted,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -301,13 +383,9 @@ class _AddCategoryBottomSheetState extends State<_AddCategoryBottomSheet> {
           isDefault: false,
         ),
       );
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
+      if (mounted) Navigator.of(context).pop();
     } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -357,8 +435,6 @@ class _AddCategoryBottomSheetState extends State<_AddCategoryBottomSheet> {
               ],
             ),
             const SizedBox(height: 10),
-
-            // Type Selector
             Row(
               children: [
                 Expanded(
@@ -393,7 +469,6 @@ class _AddCategoryBottomSheetState extends State<_AddCategoryBottomSheet> {
               ],
             ),
             const SizedBox(height: 14),
-
             TextField(
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
@@ -409,7 +484,6 @@ class _AddCategoryBottomSheetState extends State<_AddCategoryBottomSheet> {
               ),
             ),
             const SizedBox(height: 16),
-
             const Text(
               'Pick Color',
               style: TextStyle(
@@ -450,7 +524,6 @@ class _AddCategoryBottomSheetState extends State<_AddCategoryBottomSheet> {
               }).toList(),
             ),
             const SizedBox(height: 18),
-
             const Text(
               'Pick Icon',
               style: TextStyle(
@@ -492,7 +565,6 @@ class _AddCategoryBottomSheetState extends State<_AddCategoryBottomSheet> {
               }).toList(),
             ),
             const SizedBox(height: 22),
-
             Container(
               height: 52,
               decoration: BoxDecoration(
@@ -533,4 +605,3 @@ class _AddCategoryBottomSheetState extends State<_AddCategoryBottomSheet> {
     );
   }
 }
-

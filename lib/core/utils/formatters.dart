@@ -13,13 +13,14 @@ class CurrencyFormatter {
     decimalDigits: 2,
   );
 
-  static String format(double amount) {
+  static String format(double amount, {bool spaceAfterSign = false}) {
     final absVal = amount.abs();
     final isWhole = (absVal - absVal.truncateToDouble()).abs() < 0.005;
     final formatted = isWhole
         ? _wholeInr.format(absVal)
         : _decimalInr.format(absVal);
-    return amount < 0 ? '-$formatted' : formatted;
+    final sign = amount < 0 ? '-' : '';
+    return spaceAfterSign && sign.isNotEmpty ? '$sign $formatted' : '$sign$formatted';
   }
 
   static String formatCompact(double amount) {
@@ -41,7 +42,7 @@ class CurrencyFormatter {
 
 class DateFormatter {
   static final DateFormat _dayMonthYear = DateFormat('dd MMM yyyy');
-  static final DateFormat _shortDateTime = DateFormat('dd MMM, hh:mm a');
+  static final DateFormat _monthDay = DateFormat('MMM dd');
   static final DateFormat _timeOnly = DateFormat('hh:mm a');
   static final DateFormat _monthShort = DateFormat('MMM');
   static final DateFormat _monthYear = DateFormat('MMMM yyyy');
@@ -55,22 +56,15 @@ class DateFormatter {
     final yesterday = today.subtract(const Duration(days: 1));
     final target = DateTime(date.year, date.month, date.day);
 
-    if (target == today) return 'Today';
-    if (target == yesterday) return 'Yesterday';
-    return _dayMonthYear.format(date);
+    final formattedDate = _dayMonthYear.format(date);
+    if (target == today) return 'Today, $formattedDate';
+    if (target == yesterday) return 'Yesterday, $formattedDate';
+    return formattedDate;
   }
 
-  static String formatTransactionDate(DateTime date) {
-    final now = DateTime.now();
-    if (isSameDay(date, now)) {
-      return 'Today, ${_timeOnly.format(date)}';
-    }
-    final yesterday = now.subtract(const Duration(days: 1));
-    if (isSameDay(date, yesterday)) {
-      return 'Yesterday, ${_timeOnly.format(date)}';
-    }
-    return _shortDateTime.format(date);
-  }
+  static String formatMonthDay(DateTime date) => _monthDay.format(date);
+
+  static String formatTimeOnly(DateTime date) => _timeOnly.format(date);
 
   static String formatFullDate(DateTime date) => _dayMonthYear.format(date);
 
@@ -78,4 +72,3 @@ class DateFormatter {
 
   static String formatMonthYear(DateTime date) => _monthYear.format(date);
 }
-

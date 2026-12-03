@@ -23,10 +23,14 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    // Tab order matches reference mockups: Home | Analytics | + | History | Settings
     final screens = [
-      HomeScreen(onSeeAllPressed: () => _switchTab(1)),
-      const HistoryScreen(),
+      HomeScreen(
+        onSeeAllPressed: () => _switchTab(2),
+        onProfilePressed: () => _switchTab(3),
+      ),
       const AnalyticsScreen(),
+      const HistoryScreen(),
       const SettingsScreen(),
     ];
 
@@ -38,15 +42,15 @@ class _MainShellState extends State<MainShell> {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: Container(
-        width: 60,
-        height: 60,
+        width: 58,
+        height: 58,
         decoration: BoxDecoration(
           gradient: AppTheme.primaryGradient,
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: AppTheme.primaryCoral.withValues(alpha: 0.38),
-              blurRadius: 16,
+              color: AppTheme.primaryCoral.withValues(alpha: 0.36),
+              blurRadius: 14,
               offset: const Offset(0, 6),
             ),
           ],
@@ -57,7 +61,7 @@ class _MainShellState extends State<MainShell> {
           elevation: 0,
           highlightElevation: 0,
           shape: const CircleBorder(),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 32),
+          child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
         ),
       ),
       bottomNavigationBar: BottomAppBar(
@@ -68,32 +72,36 @@ class _MainShellState extends State<MainShell> {
         shape: const CircularNotchedRectangle(),
         notchMargin: 8,
         padding: EdgeInsets.zero,
-        height: 68,
+        height: 62,
         child: Row(
           children: [
-            _NavTabItem(
+            _NavIconTab(
               icon: Icons.home_rounded,
-              label: 'Home',
+              tooltip: 'Home',
               isSelected: _currentIndex == 0,
+              activeColor: AppTheme.primaryCoral,
               onTap: () => _switchTab(0),
             ),
-            _NavTabItem(
-              icon: Icons.receipt_long_rounded,
-              label: 'History',
+            _NavIconTab(
+              icon: Icons.bar_chart_rounded,
+              tooltip: 'Analytics',
               isSelected: _currentIndex == 1,
+              activeColor: AppTheme.primaryCoral,
               onTap: () => _switchTab(1),
             ),
             const SizedBox(width: 64),
-            _NavTabItem(
-              icon: Icons.pie_chart_rounded,
-              label: 'Analytics',
+            _NavIconTab(
+              icon: Icons.account_balance_wallet_outlined,
+              tooltip: 'History',
               isSelected: _currentIndex == 2,
+              activeColor: AppTheme.primaryPurple,
               onTap: () => _switchTab(2),
             ),
-            _NavTabItem(
-              icon: Icons.settings_rounded,
-              label: 'Settings',
+            _NavIconTab(
+              icon: Icons.person_outline_rounded,
+              tooltip: 'Settings',
               isSelected: _currentIndex == 3,
+              activeColor: AppTheme.primaryPurple,
               onTap: () => _switchTab(3),
             ),
           ],
@@ -103,46 +111,38 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-class _NavTabItem extends StatelessWidget {
+class _NavIconTab extends StatelessWidget {
   final IconData icon;
-  final String label;
+  final String tooltip;
   final bool isSelected;
+  final Color activeColor;
   final VoidCallback onTap;
 
-  const _NavTabItem({
+  const _NavIconTab({
     required this.icon,
-    required this.label,
+    required this.tooltip,
     required this.isSelected,
+    required this.activeColor,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = isSelected ? AppTheme.primaryPurple : AppTheme.textMuted;
-
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: color,
-              ),
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Center(
+            child: Icon(
+              icon,
+              color: isSelected ? activeColor : AppTheme.textMuted,
+              size: 26,
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
-

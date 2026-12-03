@@ -18,8 +18,8 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  String? _typeFilter; // null | 'expense' | 'income'
-  String? _modeFilter; // null | 'UPI' | 'Cash' | 'Card' | 'Bank'
+  String? _typeFilter;
+  String? _modeFilter;
 
   static const List<String> _chips = [
     'All',
@@ -156,38 +156,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Transactions',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textDark,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryPurple.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '${filtered.length} entries',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.primaryPurple,
-                    ),
-                  ),
-                ),
-              ],
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 14, 20, 12),
+            child: Text(
+              'Transactions',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
+              ),
             ),
           ),
 
@@ -198,7 +175,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               controller: _searchController,
               onChanged: (value) => setState(() => _searchQuery = value),
               decoration: InputDecoration(
-                hintText: 'Search category, note, or payment mode...',
+                hintText: 'Search transactions...',
+                hintStyle: const TextStyle(color: AppTheme.textMuted),
                 prefixIcon: const Icon(
                   Icons.search_rounded,
                   color: AppTheme.textMuted,
@@ -217,9 +195,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Filter Chips: All, Expense, Income, UPI, Cash, Card, Bank
+          // Filter Chips: All (Gradient), Expense, Income, UPI, Cash, Card, Bank
           SizedBox(
-            height: 40,
+            height: 38,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               scrollDirection: Axis.horizontal,
@@ -228,27 +206,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
               itemBuilder: (context, index) {
                 final chip = _chips[index];
                 final selected = _isChipSelected(chip);
-                return FilterChip(
-                  label: Text(chip),
-                  selected: selected,
-                  onSelected: (_) => _onChipTapped(chip),
-                  showCheckmark: false,
-                  selectedColor: AppTheme.primaryPurple.withValues(alpha: 0.14),
-                  backgroundColor: AppTheme.cardWhite,
-                  side: BorderSide(
-                    color: selected
-                        ? AppTheme.primaryPurple
-                        : Colors.grey.shade200,
-                  ),
-                  labelStyle: TextStyle(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                    color: selected
-                        ? AppTheme.primaryPurple
-                        : AppTheme.textDark,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                return GestureDetector(
+                  onTap: () => _onChipTapped(chip),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: selected ? AppTheme.primaryGradient : null,
+                      color: selected ? null : const Color(0xFFF1F3F6),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      chip,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: selected
+                            ? FontWeight.bold
+                            : FontWeight.w500,
+                        color: selected ? Colors.white : AppTheme.textDark,
+                      ),
+                    ),
                   ),
                 );
               },
@@ -292,47 +273,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 100),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
                     itemCount: groups.length,
                     itemBuilder: (context, groupIndex) {
                       final group = groups[groupIndex];
-                      double dayNet = 0;
-                      for (final t in group.transactions) {
-                        dayNet += t.type == 'income' ? t.amount : -t.amount;
-                      }
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  DateFormatter.formatGroupHeader(group.day),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppTheme.textMuted,
-                                  ),
-                                ),
-                                Text(
-                                  '${dayNet >= 0 ? '+' : ''}${CurrencyFormatter.format(dayNet)}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: dayNet >= 0
-                                        ? AppTheme.incomeGreen
-                                        : AppTheme.expenseRed,
-                                  ),
-                                ),
-                              ],
+                            padding: const EdgeInsets.fromLTRB(2, 12, 2, 8),
+                            child: Text(
+                              DateFormatter.formatGroupHeader(group.day),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.textDark,
+                              ),
                             ),
                           ),
                           ...group.transactions.map((txn) {
                             return Dismissible(
-                              key: ValueKey('hist_txn_${txn.id}_${txn.date.microsecondsSinceEpoch}'),
+                              key: ValueKey(
+                                'hist_txn_${txn.id}_${txn.date.microsecondsSinceEpoch}',
+                              ),
                               direction: DismissDirection.endToStart,
                               background: Container(
                                 margin: const EdgeInsets.only(bottom: 10),
@@ -389,4 +353,3 @@ class _DateGroup {
 
   _DateGroup({required this.day, required this.transactions});
 }
-
