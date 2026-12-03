@@ -54,6 +54,31 @@ class CategoryModel {
     'business': Icons.storefront_rounded,
     'investment': Icons.trending_up_rounded,
     'bonus': Icons.card_giftcard_rounded,
+    'coffee': Icons.coffee_rounded,
+    'fitness': Icons.fitness_center_rounded,
+    'flight': Icons.flight_takeoff_rounded,
+    'pets': Icons.pets_rounded,
+    'subscriptions': Icons.subscriptions_rounded,
+    'fuel': Icons.local_gas_station_rounded,
+    'savings': Icons.savings_rounded,
     'other': Icons.grid_view_rounded,
   };
+
+  static const List<int> colorPalette = [
+    0xFFFF6B6B,
+    0xFF9B51E0,
+    0xFF2ECC71,
+    0xFF42A5F5,
+    0xFFFFB74D,
+    0xFFEC407A,
+    0xFF26A69A,
+    0xFF7E57C2,
+    0xFFEF5350,
+    0xFF26C6DA,
+    0xFFFFA726,
+    0xFF5C6BC0,
+    0xFF66BB6A,
+    0xFF8D6E63,
+    0xFF78909C,
+  ];
 }

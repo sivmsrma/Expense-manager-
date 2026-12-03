@@ -102,7 +102,11 @@ class DatabaseHelper {
 
   Future<int> deleteCategory(int id) async {
     final db = await database;
-    return await db.delete('categories', where: 'id = ?', whereArgs: [id]);
+    return await db.delete(
+      'categories',
+      where: 'id = ? AND is_default = 0',
+      whereArgs: [id],
+    );
   }
 
   // --- TRANSACTION CRUD ---
@@ -128,7 +132,89 @@ class DatabaseHelper {
 
   Future<List<TransactionModel>> getTransactions() async {
     final db = await database;
-    final maps = await db.query('transactions', orderBy: 'date DESC');
+    final maps = await db.query('transactions', orderBy: 'date DESC, id DESC');
     return maps.map((e) => TransactionModel.fromMap(e)).toList();
   }
-}ss
+
+  // --- BACKUP, RESTORE & STORAGE INFO ---
+  Future<String> getDatabaseFilePath() async {
+    final dbPath = await getDatabasesPath();
+    return join(dbPath, 'finzy.db');
+  }
+
+  Future<Map<String, dynamic>> exportJsonMap() async {
+    final db = await database;
+    final categories = await db.query('categories', orderBy: 'id ASC');
+    final transactions = await db.query('transactions', orderBy: 'date DESC, id DESC');
+    return {
+      'app': 'Finzy',
+      'schema_version': 1,
+      'exported_at': DateTime.now().toIso8601String(),
+      'categories': categories,
+      'transactions': transactions,
+    };
+  }
+
+  Future<({int categoriesCount, int transactionsCount})> restoreFromJsonMap(
+    Map<String, dynamic> data,
+  ) async {
+    final rawCategories = data['categories'];
+    final rawTransactions = data['transactions'];
+    if (rawCategories is! List || rawTransactions is! List) {
+      throw const FormatException(
+        'Invalid backup format: missing categories or transactions list.',
+      );
+    }
+
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('transactions');
+      await txn.delete('categories');
+
+      for (final item in rawCategories) {
+        if (item is! Map) continue;
+        final map = Map<String, dynamic>.from(item);
+        await txn.insert('categories', {
+          'id': map['id'],
+          'name': map['name'] as String,
+          'type': map['type'] as String,
+          'icon_key': map['icon_key'] as String? ?? 'other',
+          'color_hex': (map['color_hex'] as num).toInt(),
+          'is_default': (map['is_default'] as num?)?.toInt() ?? 0,
+        });
+      }
+
+      for (final item in rawTransactions) {
+        if (item is! Map) continue;
+        final map = Map<String, dynamic>.from(item);
+        await txn.insert('transactions', {
+          'id': map['id'],
+          'amount': (map['amount'] as num).toDouble(),
+          'type': map['type'] as String,
+          'category_id': (map['category_id'] as num?)?.toInt(),
+          'payment_mode': map['payment_mode'] as String? ?? 'UPI',
+          'payment_app': map['payment_app'] as String?,
+          'merchant_name': map['merchant_name'] as String?,
+          'note': map['note'] as String?,
+          'date': map['date'] as String,
+          'source': map['source'] as String? ?? 'manual',
+          'status': map['status'] as String? ?? 'confirmed',
+          'dedup_hash': map['dedup_hash'] as String?,
+        });
+      }
+    });
+
+    return (
+      categoriesCount: rawCategories.length,
+      transactionsCount: rawTransactions.length,
+    );
+  }
+
+  Future<void> closeDatabase() async {
+    final db = _database;
+    if (db != null && db.isOpen) {
+      await db.close();
+    }
+    _database = null;
+  }
+}
