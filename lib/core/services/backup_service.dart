@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
@@ -65,6 +66,7 @@ class BackupService {
   static Future<String> exportTransactionsCsv({
     required List<TransactionModel> transactions,
     required Map<int, CategoryModel> categoryMap,
+    Rect? sharePositionOrigin,
   }) async {
     final buffer = StringBuffer();
     buffer.writeln(
@@ -101,12 +103,13 @@ class BackupService {
         files: [XFile(file.path, mimeType: 'text/csv')],
         subject: 'Finzy Transactions CSV Export',
         text: 'Finzy transactions export (${transactions.length} records)',
+        sharePositionOrigin: sharePositionOrigin,
       ),
     );
     return file.path;
   }
 
-  static Future<String> exportJsonBackup() async {
+  static Future<String> exportJsonBackup({Rect? sharePositionOrigin}) async {
     final payload = await DatabaseHelper.instance.exportJsonMap();
     final prettyJson = const JsonEncoder.withIndent('  ').convert(payload);
 
@@ -120,12 +123,13 @@ class BackupService {
         files: [XFile(file.path, mimeType: 'application/json')],
         subject: 'Finzy Local Backup (JSON)',
         text: 'Finzy local backup file',
+        sharePositionOrigin: sharePositionOrigin,
       ),
     );
     return file.path;
   }
 
-  static Future<String> exportSqliteBackup() async {
+  static Future<String> exportSqliteBackup({Rect? sharePositionOrigin}) async {
     final dbHelper = DatabaseHelper.instance;
     final dbPath = await dbHelper.getDatabaseFilePath();
     final sourceFile = File(dbPath);
@@ -142,6 +146,7 @@ class BackupService {
         files: [XFile(copyFile.path)],
         subject: 'Finzy SQLite Database Backup',
         text: 'Finzy raw SQLite database backup',
+        sharePositionOrigin: sharePositionOrigin,
       ),
     );
     return copyFile.path;
