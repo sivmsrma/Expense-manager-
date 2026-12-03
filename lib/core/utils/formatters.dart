@@ -78,3 +78,4 @@ class DateFormatter {
 
   static String formatMonthYear(DateTime date) => _monthYear.format(date);
 }
+

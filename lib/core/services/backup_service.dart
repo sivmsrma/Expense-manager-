@@ -151,21 +151,13 @@ class BackupService {
     return FilePicker.pickFile(
       dialogTitle: 'Select Finzy Backup (.json or .db)',
       type: FileType.any,
-      withData: true,
     );
   }
 
   static Future<RestoreSummary> restoreFromPlatformFile(
     PlatformFile pickedFile,
   ) async {
-    Uint8List bytes;
-    if (pickedFile.bytes != null) {
-      bytes = pickedFile.bytes!;
-    } else if (pickedFile.path != null) {
-      bytes = await File(pickedFile.path!).readAsBytes();
-    } else {
-      throw const FormatException('Could not read the selected backup file.');
-    }
+    final bytes = await pickedFile.readAsBytes();
 
     if (_isSqliteHeader(bytes)) {
       final dbHelper = DatabaseHelper.instance;
@@ -219,3 +211,4 @@ class BackupService {
     return '"$escaped"';
   }
 }
+

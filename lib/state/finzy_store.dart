@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/db/database_helper.dart';
 import '../models/category_model.dart';
@@ -16,13 +16,13 @@ class FinzyStore extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   List<CategoryModel> get expenseCategories =>
-      _categories.where((c) => c.type == 'expense').toList();
+      categories.where((c) => c.type == 'expense').toList();
 
   List<CategoryModel> get incomeCategories =>
-      _categories.where((c) => c.type == 'income').toList();
+      categories.where((c) => c.type == 'income').toList();
 
   Map<int, CategoryModel> get categoryById => {
-        for (final cat in _categories)
+        for (final cat in categories)
           if (cat.id != null) cat.id!: cat,
       };
 
