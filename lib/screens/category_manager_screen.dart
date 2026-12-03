@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_theme.dart';
 import '../models/category_model.dart';
 import '../state/finzy_store.dart';
+import '../widgets/type_segmented_toggle.dart';
 
 class CategoryManagerScreen extends StatefulWidget {
   const CategoryManagerScreen({super.key});
@@ -114,28 +115,9 @@ class _CategoryManagerScreenState extends State<CategoryManagerScreen> {
             // Segmented Tab Switcher: Expense | Income
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F3F6),
-                  borderRadius: BorderRadius.circular(26),
-                ),
-                child: Row(
-                  children: [
-                    _TabSegmentPill(
-                      label: 'Expense',
-                      isSelected: _activeType == 'expense',
-                      activeColor: const Color(0xFFF26B5B),
-                      onTap: () => setState(() => _activeType = 'expense'),
-                    ),
-                    _TabSegmentPill(
-                      label: 'Income',
-                      isSelected: _activeType == 'income',
-                      activeColor: AppTheme.incomeGreen,
-                      onTap: () => setState(() => _activeType = 'income'),
-                    ),
-                  ],
-                ),
+              child: TypeSegmentedToggle(
+                selectedType: _activeType,
+                onChanged: (type) => setState(() => _activeType = type),
               ),
             ),
             const SizedBox(height: 16),
@@ -274,46 +256,6 @@ class _CategoryManagerScreenState extends State<CategoryManagerScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TabSegmentPill extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final Color activeColor;
-  final VoidCallback onTap;
-
-  const _TabSegmentPill({
-    required this.label,
-    required this.isSelected,
-    required this.activeColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? activeColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(22),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? Colors.white : AppTheme.textMuted,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
         ),
       ),
     );

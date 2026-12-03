@@ -18,7 +18,14 @@ class DatabaseHelper {
   Future<Database> _initDB(String filePath) async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
-    return await openDatabase(path, version: 1, onCreate: _createDB);
+    return await openDatabase(
+      path,
+      version: 1,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+      onCreate: _createDB,
+    );
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -171,10 +178,11 @@ class DatabaseHelper {
       await txn.delete('transactions');
       await txn.delete('categories');
 
+      final restoredCategoryIds = <int>{};
       for (final item in rawCategories) {
         if (item is! Map) continue;
         final map = Map<String, dynamic>.from(item);
-        await txn.insert('categories', {
+        final insertedId = await txn.insert('categories', {
           'id': map['id'],
           'name': map['name'] as String,
           'type': map['type'] as String,
@@ -182,16 +190,22 @@ class DatabaseHelper {
           'color_hex': (map['color_hex'] as num).toInt(),
           'is_default': (map['is_default'] as num?)?.toInt() ?? 0,
         });
+        restoredCategoryIds.add(insertedId);
       }
 
       for (final item in rawTransactions) {
         if (item is! Map) continue;
         final map = Map<String, dynamic>.from(item);
+        final rawCategoryId = (map['category_id'] as num?)?.toInt();
+        final safeCategoryId =
+            rawCategoryId != null && restoredCategoryIds.contains(rawCategoryId)
+                ? rawCategoryId
+                : null;
         await txn.insert('transactions', {
           'id': map['id'],
           'amount': (map['amount'] as num).toDouble(),
           'type': map['type'] as String,
-          'category_id': (map['category_id'] as num?)?.toInt(),
+          'category_id': safeCategoryId,
           'payment_mode': map['payment_mode'] as String? ?? 'UPI',
           'payment_app': map['payment_app'] as String?,
           'merchant_name': map['merchant_name'] as String?,

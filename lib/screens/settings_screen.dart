@@ -15,6 +15,12 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _isBusy = false;
 
+  Rect? _shareOriginRect() {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
   Future<void> _exportCsv(FinzyStore store) async {
     if (store.transactions.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -22,11 +28,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
       return;
     }
+    final origin = _shareOriginRect();
     setState(() => _isBusy = true);
     try {
       await BackupService.exportTransactionsCsv(
         transactions: store.transactions,
         categoryMap: store.categoryById,
+        sharePositionOrigin: origin,
       );
     } catch (e) {
       if (mounted) {
@@ -40,6 +48,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _showBackupFormatSheet() async {
+    final origin = _shareOriginRect();
     final choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppTheme.cardWhite,
@@ -95,9 +104,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _isBusy = true);
     try {
       if (choice == 'json') {
-        await BackupService.exportJsonBackup();
+        await BackupService.exportJsonBackup(sharePositionOrigin: origin);
       } else {
-        await BackupService.exportSqliteBackup();
+        await BackupService.exportSqliteBackup(sharePositionOrigin: origin);
       }
     } catch (e) {
       if (mounted) {

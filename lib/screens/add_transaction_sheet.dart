@@ -6,6 +6,7 @@ import '../core/utils/formatters.dart';
 import '../models/category_model.dart';
 import '../models/transaction_model.dart';
 import '../state/finzy_store.dart';
+import '../widgets/type_segmented_toggle.dart';
 
 Future<void> showAddTransactionSheet(
   BuildContext context, {
@@ -275,28 +276,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             const SizedBox(height: 8),
 
             // Top Segmented Toggle: Expense / Income
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F3F6),
-                borderRadius: BorderRadius.circular(26),
-              ),
-              child: Row(
-                children: [
-                  _SegmentPill(
-                    label: 'Expense',
-                    isSelected: _selectedType == 'expense',
-                    activeColor: const Color(0xFFF26B5B),
-                    onTap: () => _onTypeChanged('expense'),
-                  ),
-                  _SegmentPill(
-                    label: 'Income',
-                    isSelected: _selectedType == 'income',
-                    activeColor: AppTheme.incomeGreen,
-                    onTap: () => _onTypeChanged('income'),
-                  ),
-                ],
-              ),
+            TypeSegmentedToggle(
+              selectedType: _selectedType,
+              onChanged: _onTypeChanged,
             ),
             const SizedBox(height: 18),
 
@@ -601,46 +583,6 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SegmentPill extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final Color activeColor;
-  final VoidCallback onTap;
-
-  const _SegmentPill({
-    required this.label,
-    required this.isSelected,
-    required this.activeColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? activeColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(22),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? Colors.white : AppTheme.textMuted,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
         ),
       ),
     );
