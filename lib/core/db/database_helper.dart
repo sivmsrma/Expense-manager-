@@ -1,0 +1,134 @@
+import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
+import '../../models/category_model.dart';
+import '../../models/transaction_model.dart';
+
+class DatabaseHelper {
+  static final DatabaseHelper instance = DatabaseHelper._init();
+  static Database? _database;
+
+  DatabaseHelper._init();
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    _database = await _initDB('finzy.db');
+    return _database!;
+  }
+
+  Future<Database> _initDB(String filePath) async {
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, filePath);
+    return await openDatabase(path, version: 1, onCreate: _createDB);
+  }
+
+  Future<void> _createDB(Database db, int version) async {
+    await db.execute('''
+      CREATE TABLE categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL CHECK(type IN ('expense', 'income')),
+        icon_key TEXT NOT NULL,
+        color_hex INTEGER NOT NULL,
+        is_default INTEGER DEFAULT 0
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        amount REAL NOT NULL,
+        type TEXT NOT NULL CHECK(type IN ('expense', 'income')),
+        category_id INTEGER,
+        payment_mode TEXT NOT NULL,
+        payment_app TEXT,
+        merchant_name TEXT,
+        note TEXT,
+        date TEXT NOT NULL,
+        source TEXT DEFAULT 'manual',
+        status TEXT DEFAULT 'confirmed',
+        dedup_hash TEXT,
+        FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+      )
+    ''');
+
+    await _seedDefaultCategories(db);
+  }
+
+  Future<void> _seedDefaultCategories(Database db) async {
+    final defaults = [
+      // Expense Categories
+      {'name': 'Food & Dining', 'type': 'expense', 'icon_key': 'food', 'color_hex': 0xFFFF6B6B, 'is_default': 1},
+      {'name': 'Groceries', 'type': 'expense', 'icon_key': 'groceries', 'color_hex': 0xFFFFB74D, 'is_default': 1},
+      {'name': 'Travel & Fuel', 'type': 'expense', 'icon_key': 'travel', 'color_hex': 0xFF42A5F5, 'is_default': 1},
+      {'name': 'Bills & Utils', 'type': 'expense', 'icon_key': 'bills', 'color_hex': 0xFF7E57C2, 'is_default': 1},
+      {'name': 'Shopping', 'type': 'expense', 'icon_key': 'shopping', 'color_hex': 0xFFEC407A, 'is_default': 1},
+      {'name': 'Rent & Home', 'type': 'expense', 'icon_key': 'rent', 'color_hex': 0xFF26A69A, 'is_default': 1},
+      {'name': 'Health', 'type': 'expense', 'icon_key': 'health', 'color_hex': 0xFFEF5350, 'is_default': 1},
+      {'name': 'Entertainment', 'type': 'expense', 'icon_key': 'entertainment', 'color_hex': 0xFF26C6DA, 'is_default': 1},
+      {'name': 'Other', 'type': 'expense', 'icon_key': 'other', 'color_hex': 0xFF78909C, 'is_default': 1},
+
+      // Income Categories
+      {'name': 'Salary', 'type': 'income', 'icon_key': 'salary', 'color_hex': 0xFF2ECC71, 'is_default': 1},
+      {'name': 'Freelance', 'type': 'income', 'icon_key': 'freelance', 'color_hex': 0xFF26A69A, 'is_default': 1},
+      {'name': 'Business', 'type': 'income', 'icon_key': 'business', 'color_hex': 0xFF42A5F5, 'is_default': 1},
+      {'name': 'Investment', 'type': 'income', 'icon_key': 'investment', 'color_hex': 0xFFAB47BC, 'is_default': 1},
+      {'name': 'Refund/Bonus', 'type': 'income', 'icon_key': 'bonus', 'color_hex': 0xFFFFA726, 'is_default': 1},
+      {'name': 'Other Income', 'type': 'income', 'icon_key': 'other', 'color_hex': 0xFF78909C, 'is_default': 1},
+    ];
+
+    final batch = db.batch();
+    for (final cat in defaults) {
+      batch.insert('categories', cat);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  // --- CATEGORY CRUD ---
+  Future<List<CategoryModel>> getCategories({String? type}) async {
+    final db = await database;
+    final maps = await db.query(
+      'categories',
+      where: type != null ? 'type = ?' : null,
+      whereArgs: type != null ? [type] : null,
+      orderBy: 'is_default DESC, name ASC',
+    );
+    return maps.map((e) => CategoryModel.fromMap(e)).toList();
+  }
+
+  Future<int> insertCategory(CategoryModel category) async {
+    final db = await database;
+    return await db.insert('categories', category.toMap());
+  }
+
+  Future<int> deleteCategory(int id) async {
+    final db = await database;
+    return await db.delete('categories', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --- TRANSACTION CRUD ---
+  Future<int> insertTransaction(TransactionModel txn) async {
+    final db = await database;
+    return await db.insert('transactions', txn.toMap());
+  }
+
+  Future<int> updateTransaction(TransactionModel txn) async {
+    final db = await database;
+    return await db.update(
+      'transactions',
+      txn.toMap(),
+      where: 'id = ?',
+      whereArgs: [txn.id],
+    );
+  }
+
+  Future<int> deleteTransaction(int id) async {
+    final db = await database;
+    return await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<TransactionModel>> getTransactions() async {
+    final db = await database;
+    final maps = await db.query('transactions', orderBy: 'date DESC');
+    return maps.map((e) => TransactionModel.fromMap(e)).toList();
+  }
+}ss
