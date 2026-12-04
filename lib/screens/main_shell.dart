@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
 import 'add_transaction_sheet.dart';
+import 'add_udhar_sheet.dart';
 import 'analytics_screen.dart';
 import 'history_screen.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
+import 'udhar_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -21,125 +23,198 @@ class _MainShellState extends State<MainShell> {
     setState(() => _currentIndex = index);
   }
 
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Tab order matches reference mockups: Home | Analytics | + | History | Settings
     final screens = [
       HomeScreen(
-        onSeeAllPressed: () => _switchTab(2),
-        onProfilePressed: () => _switchTab(3),
+        onSeeAllPressed: () => _switchTab(1),
+        onOpenUdharPressed: () => _switchTab(2),
+        onOpenSettingsPressed: _openSettings,
       ),
-      const AnalyticsScreen(),
       const HistoryScreen(),
-      const SettingsScreen(),
+      const UdharScreen(),
+      const AnalyticsScreen(),
     ];
+
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: screens,
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      floatingActionButton: Container(
-        width: 58,
-        height: 58,
-        decoration: BoxDecoration(
-          gradient: AppTheme.primaryGradient,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primaryCoral.withValues(alpha: 0.36),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
+      body: Stack(
+        children: [
+          IndexedStack(
+            index: _currentIndex,
+            children: screens,
+          ),
+
+          // Quick Add (+) Floating Button positioned cleanly above the pill bar
+          Positioned(
+            right: 20,
+            bottom: bottomPadding + 92,
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                gradient: AppTheme.primaryGradient,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.primaryCoral.withValues(alpha: 0.36),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    if (_currentIndex == 2) {
+                      showAddUdharSheet(context);
+                    } else {
+                      showAddTransactionSheet(context);
+                    }
+                  },
+                  child: const Icon(
+                    Icons.add_rounded,
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                ),
+              ),
             ),
-          ],
-        ),
-        child: FloatingActionButton(
-          onPressed: () => showAddTransactionSheet(context),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          highlightElevation: 0,
-          shape: const CircleBorder(),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
-        ),
-      ),
-      bottomNavigationBar: BottomAppBar(
-        color: AppTheme.cardWhite,
-        surfaceTintColor: Colors.transparent,
-        elevation: 14,
-        shadowColor: const Color(0xFF1E293B).withValues(alpha: 0.08),
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
-        padding: EdgeInsets.zero,
-        height: 62,
-        child: Row(
-          children: [
-            _NavIconTab(
-              icon: Icons.home_rounded,
-              tooltip: 'Home',
-              isSelected: _currentIndex == 0,
-              activeColor: AppTheme.primaryCoral,
-              onTap: () => _switchTab(0),
+          ),
+
+          // Floating Pill Bottom Navigation Bar matching reference design
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: bottomPadding + 14,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppTheme.cardWhite,
+                borderRadius: BorderRadius.circular(36),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF1E293B).withValues(alpha: 0.1),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  _PillNavItem(
+                    label: 'Home',
+                    icon: Icons.home_outlined,
+                    activeIcon: Icons.home_rounded,
+                    isSelected: _currentIndex == 0,
+                    onTap: () => _switchTab(0),
+                  ),
+                  _PillNavItem(
+                    label: 'History',
+                    icon: Icons.receipt_long_outlined,
+                    activeIcon: Icons.receipt_long_rounded,
+                    isSelected: _currentIndex == 1,
+                    onTap: () => _switchTab(1),
+                  ),
+                  _PillNavItem(
+                    label: 'Udhar',
+                    icon: Icons.handshake_outlined,
+                    activeIcon: Icons.handshake_rounded,
+                    isSelected: _currentIndex == 2,
+                    onTap: () => _switchTab(2),
+                  ),
+                  _PillNavItem(
+                    label: 'Analytics',
+                    icon: Icons.bar_chart_outlined,
+                    activeIcon: Icons.bar_chart_rounded,
+                    isSelected: _currentIndex == 3,
+                    onTap: () => _switchTab(3),
+                  ),
+                ],
+              ),
             ),
-            _NavIconTab(
-              icon: Icons.bar_chart_rounded,
-              tooltip: 'Analytics',
-              isSelected: _currentIndex == 1,
-              activeColor: AppTheme.primaryCoral,
-              onTap: () => _switchTab(1),
-            ),
-            const SizedBox(width: 64),
-            _NavIconTab(
-              icon: Icons.account_balance_wallet_outlined,
-              tooltip: 'History',
-              isSelected: _currentIndex == 2,
-              activeColor: AppTheme.primaryPurple,
-              onTap: () => _switchTab(2),
-            ),
-            _NavIconTab(
-              icon: Icons.person_outline_rounded,
-              tooltip: 'Settings',
-              isSelected: _currentIndex == 3,
-              activeColor: AppTheme.primaryPurple,
-              onTap: () => _switchTab(3),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _NavIconTab extends StatelessWidget {
+class _PillNavItem extends StatelessWidget {
+  final String label;
   final IconData icon;
-  final String tooltip;
+  final IconData activeIcon;
   final bool isSelected;
-  final Color activeColor;
   final VoidCallback onTap;
 
-  const _NavIconTab({
+  const _PillNavItem({
+    required this.label,
     required this.icon,
-    required this.tooltip,
+    required this.activeIcon,
     required this.isSelected,
-    required this.activeColor,
     required this.onTap,
   });
+
+  static const LinearGradient _activeIconGradient = LinearGradient(
+    colors: [
+      Color(0xFF00C853),
+      Color(0xFF00B0FF),
+      Color(0xFF9B51E0),
+      Color(0xFFFF6B6B),
+    ],
+    begin: Alignment.bottomLeft,
+    end: Alignment.topRight,
+  );
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Tooltip(
-        message: tooltip,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Center(
-            child: Icon(
-              icon,
-              color: isSelected ? activeColor : AppTheme.textMuted,
-              size: 26,
-            ),
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFFF3F4F9) : Colors.transparent,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isSelected)
+                ShaderMask(
+                  shaderCallback: (bounds) =>
+                      _activeIconGradient.createShader(bounds),
+                  blendMode: BlendMode.srcIn,
+                  child: Icon(activeIcon, size: 24, color: Colors.white),
+                )
+              else
+                Icon(icon, size: 24, color: AppTheme.textMuted),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? AppTheme.textDark : AppTheme.textMuted,
+                ),
+              ),
+            ],
           ),
         ),
       ),

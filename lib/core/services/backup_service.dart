@@ -11,28 +11,34 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../models/category_model.dart';
 import '../../models/transaction_model.dart';
+import '../../models/user_profile.dart';
 import '../db/database_helper.dart';
+import 'profile_service.dart';
 
 class RestoreSummary {
   final String format;
   final int? categoriesCount;
   final int? transactionsCount;
+  final int? udharCount;
 
   const RestoreSummary({
     required this.format,
     this.categoriesCount,
     this.transactionsCount,
+    this.udharCount,
   });
 }
 
 class StorageInfo {
   final int categoryCount;
   final int transactionCount;
+  final int udharCount;
   final int databaseBytes;
 
   const StorageInfo({
     required this.categoryCount,
     required this.transactionCount,
+    required this.udharCount,
     required this.databaseBytes,
   });
 
@@ -52,6 +58,7 @@ class BackupService {
     final dbHelper = DatabaseHelper.instance;
     final categories = await dbHelper.getCategories();
     final transactions = await dbHelper.getTransactions();
+    final udharEntries = await dbHelper.getUdharEntries();
     final dbPath = await dbHelper.getDatabaseFilePath();
     final dbFile = File(dbPath);
     final bytes = await dbFile.exists() ? await dbFile.length() : 0;
@@ -59,6 +66,7 @@ class BackupService {
     return StorageInfo(
       categoryCount: categories.length,
       transactionCount: transactions.length,
+      udharCount: udharEntries.length,
       databaseBytes: bytes,
     );
   }
@@ -109,8 +117,13 @@ class BackupService {
     return file.path;
   }
 
-  static Future<String> exportJsonBackup({Rect? sharePositionOrigin}) async {
-    final payload = await DatabaseHelper.instance.exportJsonMap();
+  static Future<String> exportJsonBackup({
+    Rect? sharePositionOrigin,
+    UserProfile? profile,
+  }) async {
+    final payload = await DatabaseHelper.instance.exportJsonMap(
+      profileJson: profile?.toJson(),
+    );
     final prettyJson = const JsonEncoder.withIndent('  ').convert(payload);
 
     final dir = await getTemporaryDirectory();
@@ -172,10 +185,12 @@ class BackupService {
       await dbFile.writeAsBytes(bytes, flush: true);
       final cats = await dbHelper.getCategories();
       final txns = await dbHelper.getTransactions();
+      final udhars = await dbHelper.getUdharEntries();
       return RestoreSummary(
         format: 'SQLite Database',
         categoriesCount: cats.length,
         transactionsCount: txns.length,
+        udharCount: udhars.length,
       );
     }
 
@@ -188,10 +203,18 @@ class BackupService {
     }
 
     final counts = await DatabaseHelper.instance.restoreFromJsonMap(decoded);
+    final rawProfile = decoded['profile'];
+    if (rawProfile is Map) {
+      await ProfileService.saveProfile(
+        UserProfile.fromJson(Map<String, dynamic>.from(rawProfile)),
+      );
+    }
+
     return RestoreSummary(
       format: 'JSON Backup',
       categoriesCount: counts.categoriesCount,
       transactionsCount: counts.transactionsCount,
+      udharCount: counts.udharCount,
     );
   }
 
@@ -216,4 +239,3 @@ class BackupService {
     return '"$escaped"';
   }
 }
-
