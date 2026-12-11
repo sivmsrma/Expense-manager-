@@ -112,14 +112,37 @@ class TransactionTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  compactHomeStyle
-                      ? DateFormatter.formatMonthDay(transaction.date)
-                      : DateFormatter.formatTimeOnly(transaction.date),
-                  style: const TextStyle(
-                    color: AppTheme.textMuted,
-                    fontSize: 11.5,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (transaction.hasReceipt)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 4),
+                        child: Icon(
+                          Icons.receipt_outlined,
+                          size: 12,
+                          color: AppTheme.primaryPurple,
+                        ),
+                      ),
+                    if (transaction.hasWarranty)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 4),
+                        child: Icon(
+                          Icons.verified_user_outlined,
+                          size: 12,
+                          color: AppTheme.incomeGreen,
+                        ),
+                      ),
+                    Text(
+                      compactHomeStyle
+                          ? DateFormatter.formatMonthDay(transaction.date)
+                          : DateFormatter.formatTimeOnly(transaction.date),
+                      style: const TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
