@@ -16,6 +16,7 @@ import '../db/daos/category_dao.dart';
 import '../db/daos/subscription_dao.dart';
 import '../db/daos/transaction_dao.dart';
 import '../db/daos/udhar_dao.dart';
+import '../db/daos/voucher_dao.dart';
 import '../db/database_helper.dart';
 import 'notification_service.dart';
 import 'profile_service.dart';
@@ -41,6 +42,7 @@ class StorageInfo {
   final int transactionCount;
   final int udharCount;
   final int subscriptionCount;
+  final int voucherCount;
   final int databaseBytes;
 
   const StorageInfo({
@@ -48,6 +50,7 @@ class StorageInfo {
     required this.transactionCount,
     required this.udharCount,
     required this.subscriptionCount,
+    required this.voucherCount,
     required this.databaseBytes,
   });
 
@@ -68,6 +71,7 @@ class BackupService {
     final transactions = await TransactionDao().getAll();
     final udharEntries = await UdharDao().getAll();
     final subscriptions = await SubscriptionDao().getAll();
+    final vouchers = await VoucherDao().getAll();
     final dbPath = await DatabaseHelper.instance.getDatabaseFilePath();
     final dbFile = File(dbPath);
     final bytes = await dbFile.exists() ? await dbFile.length() : 0;
@@ -77,6 +81,7 @@ class BackupService {
       transactionCount: transactions.length,
       udharCount: udharEntries.length,
       subscriptionCount: subscriptions.length,
+      voucherCount: vouchers.length,
       databaseBytes: bytes,
     );
   }
@@ -197,9 +202,11 @@ class BackupService {
       final txns = await TransactionDao().getAll();
       final udhars = await UdharDao().getAll();
       final subs = await SubscriptionDao().getAll();
+      final vouchers = await VoucherDao().getAll();
       await NotificationService.instance.rescheduleAll(
         subs,
         transactions: txns,
+        vouchers: vouchers,
       );
       return RestoreSummary(
         format: 'SQLite Database',
@@ -227,9 +234,11 @@ class BackupService {
     }
     final subs = await SubscriptionDao().getAll();
     final txns = await TransactionDao().getAll();
+    final vouchers = await VoucherDao().getAll();
     await NotificationService.instance.rescheduleAll(
       subs,
       transactions: txns,
+      vouchers: vouchers,
     );
 
     return RestoreSummary(

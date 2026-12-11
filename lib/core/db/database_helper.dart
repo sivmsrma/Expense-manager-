@@ -26,11 +26,12 @@ class DatabaseHelper {
       db.query('transactions', orderBy: 'date DESC, id DESC'),
       db.query('udhar_entries', orderBy: 'date DESC, id DESC'),
       db.query('subscriptions', orderBy: 'expiry_date ASC, id DESC'),
+      db.query('vouchers', orderBy: 'expiry_date ASC, id DESC'),
     ]);
 
     return {
       'app': 'Finzy',
-      'schema_version': 4,
+      'schema_version': 5,
       'exported_at': DateTime.now().toIso8601String(),
       'profile': ?profileJson,
       'categories': results[0],
@@ -42,6 +43,7 @@ class DatabaseHelper {
       'transactions': results[6],
       'udhar_entries': results[7],
       'subscriptions': results[8],
+      'vouchers': results[9],
     };
   }
 
@@ -51,6 +53,7 @@ class DatabaseHelper {
       int transactionsCount,
       int udharCount,
       int subscriptionsCount,
+      int vouchersCount,
     })
   > restoreFromJsonMap(Map<String, dynamic> data) async {
     final rawCategories = data['categories'];
@@ -64,6 +67,7 @@ class DatabaseHelper {
     final db = await database;
     var udharCount = 0;
     var subsCount = 0;
+    var vouchersCount = 0;
 
     await db.transaction((txn) async {
       await txn.delete('transactions');
@@ -75,6 +79,8 @@ class DatabaseHelper {
       await txn.delete('savings_goals');
       await txn.delete('udhar_entries');
       await txn.delete('subscriptions');
+      await txn.delete('vouchers');
+      await txn.delete('notification_logs');
 
       final catIds = <int>{};
       for (final item in rawCategories.whereType<Map>()) {
@@ -246,6 +252,31 @@ class DatabaseHelper {
           subsCount++;
         }
       }
+
+      final rawVouchers = data['vouchers'];
+      if (rawVouchers is List) {
+        for (final item in rawVouchers.whereType<Map>()) {
+          final m = Map<String, dynamic>.from(item);
+          await txn.insert('vouchers', {
+            'id': m['id'],
+            'title': m['title'] as String,
+            'brand': m['brand'] as String? ?? 'Brand',
+            'code': m['code'] as String?,
+            'value_amount': (m['value_amount'] as num?)?.toDouble(),
+            'discount_label': m['discount_label'] as String?,
+            'category': m['category'] as String? ?? 'Gift Card',
+            'expiry_date': m['expiry_date'] as String,
+            'status': m['status'] as String? ?? 'active',
+            'remind_days_before':
+                (m['remind_days_before'] as num?)?.toInt() ?? 3,
+            'color_hex': (m['color_hex'] as num?)?.toInt() ?? 0xFFFF6B6B,
+            'note': m['note'] as String?,
+            'created_at':
+                m['created_at'] as String? ?? DateTime.now().toIso8601String(),
+          });
+          vouchersCount++;
+        }
+      }
     });
 
     return (
@@ -253,6 +284,7 @@ class DatabaseHelper {
       transactionsCount: rawTransactions.length,
       udharCount: udharCount,
       subscriptionsCount: subsCount,
+      vouchersCount: vouchersCount,
     );
   }
 }

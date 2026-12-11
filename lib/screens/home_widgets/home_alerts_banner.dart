@@ -10,6 +10,7 @@ class HomeAlertsBanner extends StatelessWidget {
   final VoidCallback onOpenSubscriptions;
   final VoidCallback onOpenBudgets;
   final VoidCallback onOpenGoals;
+  final VoidCallback onOpenVouchers;
 
   const HomeAlertsBanner({
     super.key,
@@ -18,6 +19,7 @@ class HomeAlertsBanner extends StatelessWidget {
     required this.onOpenSubscriptions,
     required this.onOpenBudgets,
     required this.onOpenGoals,
+    required this.onOpenVouchers,
   });
 
   @override
@@ -27,6 +29,8 @@ class HomeAlertsBanner extends StatelessWidget {
 
     final warningBudgets = finance.warningBudgets;
     final expiringSubs = planning.expiringSoonSubscriptions;
+    final expiringVouchers = planning.expiringSoonVouchers;
+    final activeVoucherCount = planning.activeVouchers.length;
     final hasLending =
         planning.pendingUdharToReceive > 0 || planning.pendingUdharToPay > 0;
 
@@ -76,6 +80,18 @@ class HomeAlertsBanner extends StatelessWidget {
                   : 'OTTs, EMIs & Card Bills • Set renewal reminders'),
           onTap: onOpenSubscriptions,
         ),
+        if (expiringVouchers.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _ActionStrip(
+            icon: Icons.confirmation_number_rounded,
+            color: AppTheme.expenseRed,
+            bgColor: const Color(0xFFFDECEC),
+            text: expiringVouchers.length == 1
+                ? '${expiringVouchers.first.brand} voucher expires in ${expiringVouchers.first.daysUntilExpiry()}d'
+                : '${expiringVouchers.length} vouchers & coupons expiring within 3 days',
+            onTap: onOpenVouchers,
+          ),
+        ],
         const SizedBox(height: 10),
         Row(
           children: [
@@ -83,21 +99,32 @@ class HomeAlertsBanner extends StatelessWidget {
               child: _QuickHubButton(
                 icon: Icons.pie_chart_outline_rounded,
                 label: finance.budgets.isEmpty
-                    ? 'Set Budgets'
+                    ? 'Budgets'
                     : '${finance.budgets.length} Budgets',
                 color: AppTheme.primaryPurple,
                 onTap: onOpenBudgets,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: _QuickHubButton(
                 icon: Icons.savings_outlined,
                 label: planning.goals.isEmpty
-                    ? 'Savings Goals'
+                    ? 'Goals'
                     : '${planning.goals.length} Goals',
                 color: AppTheme.incomeGreen,
                 onTap: onOpenGoals,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickHubButton(
+                icon: Icons.confirmation_number_outlined,
+                label: activeVoucherCount == 0
+                    ? 'Vouchers'
+                    : '$activeVoucherCount Vouchers',
+                color: AppTheme.primaryCoral,
+                onTap: onOpenVouchers,
               ),
             ),
           ],
@@ -187,7 +214,7 @@ class _QuickHubButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         decoration: BoxDecoration(
           color: AppTheme.cardWhite,
           borderRadius: BorderRadius.circular(16),
@@ -196,14 +223,18 @@ class _QuickHubButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textDark,
+            Icon(icon, size: 17, color: color),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textDark,
+                ),
               ),
             ),
           ],
