@@ -166,7 +166,7 @@ class _AddUdharSheetState extends State<AddUdharSheet> {
                 ),
                 Expanded(
                   child: Text(
-                    _isEditing ? 'Edit Udhar' : 'Add Udhar',
+                    _isEditing ? 'Edit Entry' : 'Add Entry',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 19,
@@ -183,7 +183,7 @@ class _AddUdharSheetState extends State<AddUdharSheet> {
             ),
             const SizedBox(height: 8),
 
-            // Given (Diya) vs Taken (Liya)
+            // Lent (Given) vs Borrowed (Taken)
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
@@ -193,13 +193,13 @@ class _AddUdharSheetState extends State<AddUdharSheet> {
               child: Row(
                 children: [
                   _UdharTypePill(
-                    label: 'Given (Diya)',
+                    label: 'Lent (Given)',
                     isSelected: _type == 'given',
                     activeColor: AppTheme.incomeGreen,
                     onTap: () => setState(() => _type = 'given'),
                   ),
                   _UdharTypePill(
-                    label: 'Taken (Liya)',
+                    label: 'Borrowed (Taken)',
                     isSelected: _type == 'taken',
                     activeColor: const Color(0xFFF26B5B),
                     onTap: () => setState(() => _type = 'taken'),
@@ -469,7 +469,7 @@ class _AddUdharSheetState extends State<AddUdharSheet> {
                         ),
                       )
                     : Text(
-                        _isEditing ? 'Update Udhar' : 'Save Udhar',
+                        _isEditing ? 'Update Entry' : 'Save Entry',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,

@@ -366,7 +366,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Udhar • Receive ${CurrencyFormatter.format(store.pendingUdharToReceive)} • Pay ${CurrencyFormatter.format(store.pendingUdharToPay)}',
+                          'Lending • Receive ${CurrencyFormatter.format(store.pendingUdharToReceive)} • Pay ${CurrencyFormatter.format(store.pendingUdharToPay)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

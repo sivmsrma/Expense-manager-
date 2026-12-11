@@ -342,10 +342,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Transactions'), findsOneWidget);
 
-      // Udhar
-      await tester.tap(find.text('Udhar'));
+      // Lending
+      await tester.tap(find.text('Lending'));
       await tester.pumpAndSettle();
-      expect(find.text('Udhar & Friends'), findsOneWidget);
+      expect(find.text('Lending & Borrowing'), findsOneWidget);
 
       // Analytics
       await tester.tap(find.text('Analytics'));

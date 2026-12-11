@@ -66,7 +66,7 @@ class _UdharScreenState extends State<UdharScreen> {
     messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
-        content: Text('Removed Udhar with ${entry.personName}'),
+        content: Text('Removed entry with ${entry.personName}'),
         action: SnackBarAction(
           label: 'Undo',
           textColor: AppTheme.primaryCoral,
@@ -96,7 +96,7 @@ class _UdharScreenState extends State<UdharScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Udhar & Friends',
+                        'Lending & Borrowing',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
@@ -130,7 +130,7 @@ class _UdharScreenState extends State<UdharScreen> {
                         Icon(Icons.add_rounded, color: Colors.white, size: 18),
                         SizedBox(width: 4),
                         Text(
-                          'Add Udhar',
+                          'Add Entry',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 12.5,
@@ -152,7 +152,7 @@ class _UdharScreenState extends State<UdharScreen> {
               children: [
                 Expanded(
                   child: _UdharSummaryCard(
-                    label: 'To Receive (Lena)',
+                    label: 'To Receive',
                     amount: store.pendingUdharToReceive,
                     bgColor: const Color(0xFFE8F8F0),
                     accentColor: AppTheme.incomeGreen,
@@ -162,7 +162,7 @@ class _UdharScreenState extends State<UdharScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _UdharSummaryCard(
-                    label: 'To Pay (Dena)',
+                    label: 'To Pay',
                     amount: store.pendingUdharToPay,
                     bgColor: const Color(0xFFFDECEC),
                     accentColor: AppTheme.expenseRed,
@@ -269,7 +269,7 @@ class _UdharScreenState extends State<UdharScreen> {
                           ),
                           const SizedBox(height: 12),
                           const Text(
-                            'No Udhar records here',
+                            'No lending records yet',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,

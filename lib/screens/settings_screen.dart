@@ -84,7 +84,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: Color(0xFF42A5F5),
                 ),
                 title: const Text('JSON Backup (.json)'),
-                subtitle: const Text('Includes profile, categories, txns & udhar'),
+                subtitle: const Text(
+                  'Includes profile, categories, transactions & lending',
+                ),
                 onTap: () => Navigator.of(ctx).pop('json'),
               ),
               ListTile(
@@ -161,7 +163,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Restored ${summary.format}: ${summary.categoriesCount ?? 0} categories, ${summary.transactionsCount ?? 0} txns, ${summary.udharCount ?? 0} udhar.',
+              'Restored ${summary.format}: ${summary.categoriesCount ?? 0} categories, ${summary.transactionsCount ?? 0} transactions, ${summary.udharCount ?? 0} lending entries.',
             ),
           ),
         );
@@ -305,7 +307,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           '• Storage Engine: On-device SQLite\n'
           '• Categories: ${info.categoryCount}\n'
           '• Transactions: ${info.transactionCount}\n'
-          '• Udhar Entries: ${info.udharCount}\n'
+          '• Lending Entries: ${info.udharCount}\n'
           '• Database Size: ${info.formattedSize}\n\n'
           'Finzy is 100% offline. No data ever leaves your phone unless you explicitly export or share a backup.',
         ),

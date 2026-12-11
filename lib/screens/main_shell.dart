@@ -128,7 +128,7 @@ class _MainShellState extends State<MainShell> {
                     onTap: () => _switchTab(1),
                   ),
                   _PillNavItem(
-                    label: 'Udhar',
+                    label: 'Lending',
                     icon: Icons.handshake_outlined,
                     activeIcon: Icons.handshake_rounded,
                     isSelected: _currentIndex == 2,
