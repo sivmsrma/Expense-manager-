@@ -6,17 +6,20 @@ import '../models/transaction_model.dart';
 import '../state/finzy_store.dart';
 import '../widgets/transaction_tile.dart';
 import 'add_transaction_sheet.dart';
+import 'subscriptions_screen.dart';
 
 enum HomeQuickFilter { all, today, week, month, custom }
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onSeeAllPressed;
-  final VoidCallback onProfilePressed;
+  final VoidCallback onOpenUdharPressed;
+  final VoidCallback onOpenSettingsPressed;
 
   const HomeScreen({
     super.key,
     required this.onSeeAllPressed,
-    required this.onProfilePressed,
+    required this.onOpenUdharPressed,
+    required this.onOpenSettingsPressed,
   });
 
   @override
@@ -116,9 +119,17 @@ class _HomeScreenState extends State<HomeScreen> {
         totalExpense += txn.amount;
       }
     }
-    final netBalance = totalIncome - totalExpense;
+
+    final isAllFilter = _selectedFilter == HomeQuickFilter.all;
+    final displayBalance = isAllFilter
+        ? store.computeAllTimeBalance()
+        : (totalIncome - totalExpense);
     final recentTxns = filtered.take(10).toList();
     final categoryMap = store.categoryById;
+    final hasUdhar =
+        store.pendingUdharToReceive > 0 || store.pendingUdharToPay > 0;
+    final expiringSubs = store.expiringSoonSubscriptions;
+    final hasSubs = store.subscriptions.isNotEmpty;
 
     return SafeArea(
       child: RefreshIndicator(
@@ -126,9 +137,9 @@ class _HomeScreenState extends State<HomeScreen> {
         color: AppTheme.primaryPurple,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
           children: [
-            // Header: Hello, Shivam + Month/Year + Bell + Avatar
+            // Header: Hello, <Name> + Month/Year + Settings + Avatar
             Row(
               children: [
                 Expanded(
@@ -156,22 +167,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('All data is saved 100% offline on your device.'),
-                      ),
-                    );
-                  },
+                  tooltip: 'Settings & Profile',
+                  onPressed: widget.onOpenSettingsPressed,
                   icon: const Icon(
-                    Icons.notifications_none_rounded,
+                    Icons.settings_outlined,
                     color: AppTheme.textDark,
-                    size: 26,
+                    size: 24,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 2),
                 GestureDetector(
-                  onTap: widget.onProfilePressed,
+                  onTap: widget.onOpenSettingsPressed,
                   child: Container(
                     width: 40,
                     height: 40,
@@ -179,14 +185,89 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: AppTheme.primaryPurple.withValues(alpha: 0.16),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      Icons.person_rounded,
-                      color: AppTheme.primaryPurple,
-                      size: 24,
+                    child: Center(
+                      child: Text(
+                        store.userName[0].toUpperCase(),
+                        style: const TextStyle(
+                          color: AppTheme.primaryPurple,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ],
+            ),
+            // Subscriptions & OTTs Quick Banner
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SubscriptionsScreen(),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: expiringSubs.isNotEmpty
+                      ? const Color(0xFFFFF8EC)
+                      : AppTheme.cardWhite,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: AppTheme.softCardShadow,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: (expiringSubs.isNotEmpty
+                                ? const Color(0xFFF59E0B)
+                                : AppTheme.primaryCoral)
+                            .withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        expiringSubs.isNotEmpty
+                            ? Icons.notifications_active_rounded
+                            : Icons.subscriptions_rounded,
+                        color: expiringSubs.isNotEmpty
+                            ? const Color(0xFFD97706)
+                            : AppTheme.primaryCoral,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        expiringSubs.isNotEmpty
+                            ? '${expiringSubs.length} subscription${expiringSubs.length == 1 ? '' : 's'} expiring soon • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
+                            : (hasSubs
+                                ? 'Subscriptions • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
+                                : 'OTTs & Subscriptions • Track renewals & alerts'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppTheme.textMuted,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
 
@@ -231,17 +312,41 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Total Balance',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              isAllFilter ? 'Total Balance' : 'Period Net',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.92),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            if (isAllFilter && store.openingBalance > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  'Opening: ${CurrencyFormatter.format(store.openingBalance)}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         Row(
@@ -249,7 +354,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                CurrencyFormatter.format(netBalance),
+                                CurrencyFormatter.format(displayBalance),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 34,
@@ -260,7 +365,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(width: 10),
                             Icon(
-                              netBalance >= 0
+                              displayBalance >= 0
                                   ? Icons.trending_up_rounded
                                   : Icons.trending_down_rounded,
                               color: Colors.white.withValues(alpha: 0.9),
@@ -299,6 +404,130 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+            ),
+
+            // Udhar Quick Summary Strip (if any pending Udhar)
+            if (hasUdhar) ...[
+              const SizedBox(height: 12),
+              GestureDetector(
+                onTap: widget.onOpenUdharPressed,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardWhite,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: AppTheme.softCardShadow,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryPurple.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.handshake_rounded,
+                          color: AppTheme.primaryPurple,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Lending • Receive ${CurrencyFormatter.format(store.pendingUdharToReceive)} • Pay ${CurrencyFormatter.format(store.pendingUdharToPay)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textDark,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppTheme.textMuted,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            // Subscriptions & OTTs Quick Banner
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SubscriptionsScreen(),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: expiringSubs.isNotEmpty
+                      ? const Color(0xFFFFF8EC)
+                      : AppTheme.cardWhite,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: AppTheme.softCardShadow,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: (expiringSubs.isNotEmpty
+                                ? const Color(0xFFF59E0B)
+                                : AppTheme.primaryCoral)
+                            .withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        expiringSubs.isNotEmpty
+                            ? Icons.notifications_active_rounded
+                            : Icons.subscriptions_rounded,
+                        color: expiringSubs.isNotEmpty
+                            ? const Color(0xFFD97706)
+                            : AppTheme.primaryCoral,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        expiringSubs.isNotEmpty
+                            ? '${expiringSubs.length} subscription${expiringSubs.length == 1 ? '' : 's'} expiring soon • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
+                            : (hasSubs
+                                ? 'Subscriptions • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
+                                : 'OTTs & Subscriptions • Track renewals & alerts'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppTheme.textMuted,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
 
@@ -389,7 +618,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
-                  vertical: 36,
+                  vertical: 34,
                 ),
                 decoration: BoxDecoration(
                   color: AppTheme.cardWhite,
@@ -422,7 +651,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Tap the + button below to record your first income or expense.',
+                      'Tap the + button to record your first income or expense.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
                     ),

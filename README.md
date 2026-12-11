@@ -7,7 +7,10 @@
 ## Key Features
 
 - **100% Offline & Local-First**: Powered by `sqflite` on-device storage with `PRAGMA foreign_keys = ON`.
-- **Bright & Colorful Material 3 Light Theme**: Clean `#F8F9FE` surface, Coral-Orange (`#FF6B6B`) to Purple (`#9B51E0`) gradients, Green (`#2ECC71`) for Income, Red (`#FF5252`) for Expense, and `20px` rounded cards.
+- **First-Launch Profile & Opening Balance**: Enter your name and starting/opening balance on first launch (e.g., start mid-month on the 17th with your current balance without logging earlier transactions).
+- **Lending & Borrowing Tracker**: Free, offline ledger (`Lent (Given)` / `Borrowed (Taken)`), optional `Reflect in Total Balance` adjustment, due dates, search, and one-tap Settle/Reopen.
+- **OTTs & Subscriptions + Expiry Notifications**: Track Netflix, Prime Video, JioHotstar, Spotify, YouTube Premium, and custom subscriptions with monthly spend summary, one-tap renewal, and scheduled offline local push notifications (`flutter_local_notifications` + `timezone`) before and on expiry day.
+- **Bright & Colorful Material 3 Light Theme**: Clean `#F8F9FE` surface, Coral-Orange (`#FF6B6B`) to Purple (`#9B51E0`) gradients, Green (`#2ECC71`) for Income, Red (`#FF5252`) for Expense, `20px` rounded cards, and a floating pill bottom navigation bar.
 - **Indian Rupee (`en_IN`) Formatting**: Native Indian numbering (`₹1,25,000`) via `intl`.
 - **Backup, Export & Portability**: Export CSV for Excel/Google Sheets, create portable JSON or raw SQLite `.db` backups via `share_plus`, and restore backups on a new device via `file_picker`.
 

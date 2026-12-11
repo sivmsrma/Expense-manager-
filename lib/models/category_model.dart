@@ -38,7 +38,7 @@ class CategoryModel {
         isDefault: (map['is_default'] as int? ?? 0) == 1,
       );
 
-  // Release-build safe icon registry (Custom categories ke liye bhi yahi use honge)
+  // Release-build safe icon registry (shared by default and custom categories)
   static const Map<String, IconData> categoryIcons = {
     'food': Icons.restaurant_rounded,
     'groceries': Icons.shopping_basket_rounded,

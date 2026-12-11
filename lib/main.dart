@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'core/services/notification_service.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/main_shell.dart';
+import 'screens/onboarding_screen.dart';
 import 'state/finzy_store.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  NotificationService.instance.init();
   runApp(const FinzyApp());
 }
 
@@ -51,7 +54,20 @@ class _FinzyAppState extends State<FinzyApp> {
         title: 'Finzy',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
-        home: const MainShell(),
+        home: ListenableBuilder(
+          listenable: _store,
+          builder: (context, _) {
+            if (_store.isLoading) {
+              return const Scaffold(
+                backgroundColor: AppTheme.bgLight,
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return _store.isOnboarded
+                ? const MainShell()
+                : const OnboardingScreen();
+          },
+        ),
       ),
     );
   }
