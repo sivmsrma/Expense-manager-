@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/utils/formatters.dart';
 import '../state/finzy_store.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -13,7 +14,11 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _openingBalanceController = TextEditingController();
+  final TextEditingController _cashController = TextEditingController();
+  final TextEditingController _bankController = TextEditingController();
+  final TextEditingController _upiController = TextEditingController();
+  final TextEditingController _cardController = TextEditingController();
+
   String _selectedPaymentMode = 'UPI';
   bool _isSaving = false;
 
@@ -25,10 +30,48 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    for (final ctrl in [
+      _cashController,
+      _bankController,
+      _upiController,
+      _cardController,
+    ]) {
+      ctrl.addListener(_onBalanceChanged);
+    }
+  }
+
+  void _onBalanceChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
-    _openingBalanceController.dispose();
+    _cashController.dispose();
+    _bankController.dispose();
+    _upiController.dispose();
+    _cardController.dispose();
     super.dispose();
+  }
+
+  double? _parseNonNegative(TextEditingController controller) {
+    final raw = controller.text.trim().replaceAll(',', '');
+    if (raw.isEmpty) return 0.0;
+    final val = double.tryParse(raw);
+    if (val == null || val < 0) return null;
+    return val;
+  }
+
+  double get _computedTotal {
+    final values = [
+      _parseNonNegative(_cashController) ?? 0,
+      _parseNonNegative(_bankController) ?? 0,
+      _parseNonNegative(_upiController) ?? 0,
+      _parseNonNegative(_cardController) ?? 0,
+    ];
+    return values.fold<double>(0, (sum, v) => sum + v);
   }
 
   Future<void> _submit() async {
@@ -40,13 +83,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
 
-    final rawBalance = _openingBalanceController.text.trim().replaceAll(',', '');
-    final openingBalance =
-        rawBalance.isEmpty ? 0.0 : (double.tryParse(rawBalance) ?? -1);
-    if (openingBalance < 0) {
+    final cash = _parseNonNegative(_cashController);
+    final bank = _parseNonNegative(_bankController);
+    final upi = _parseNonNegative(_upiController);
+    final card = _parseNonNegative(_cardController);
+
+    if (cash == null || bank == null || upi == null || card == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter a valid non-negative opening balance.'),
+          content: Text('Please enter valid non-negative opening amounts.'),
         ),
       );
       return;
@@ -56,16 +101,50 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       await FinzyScope.of(context).completeOnboarding(
         name: name,
-        openingBalance: openingBalance,
         defaultPaymentMode: _selectedPaymentMode,
+        openingBalancesByMode: {
+          'cash': cash,
+          'bank': bank,
+          'upi': upi,
+          'card': card,
+        },
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
+  Widget _buildModeAmountField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    required Color accentColor,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+      ],
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: '0',
+        prefixIcon: Icon(icon, color: accentColor, size: 20),
+        prefixText: '₹ ',
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final total = _computedTotal;
+
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
       body: SafeArea(
@@ -138,7 +217,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Set up your profile & starting balance in seconds. Everything stays private on your phone.',
+                      'Set up your profile and split starting balances across Cash, Bank, UPI, or Card. Everything stays private on your phone.',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.9),
                         fontSize: 13.5,
@@ -184,34 +263,82 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                     const SizedBox(height: 18),
 
-                    const Text(
-                      'Opening Balance (Optional)',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textDark,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _openingBalanceController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                          RegExp(r'^\d*\.?\d{0,2}'),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Opening Balances by Mode',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textDark,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8F8F0),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            'Total: ${CurrencyFormatter.format(total)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.incomeGreen,
+                            ),
+                          ),
                         ),
                       ],
-                      decoration: const InputDecoration(
-                        hintText: '0',
-                        prefixIcon: Icon(
-                          Icons.currency_rupee_rounded,
-                          color: AppTheme.incomeGreen,
-                        ),
-                      ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildModeAmountField(
+                            controller: _cashController,
+                            label: 'Cash in Hand',
+                            icon: Icons.payments_outlined,
+                            accentColor: AppTheme.incomeGreen,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildModeAmountField(
+                            controller: _bankController,
+                            label: 'Bank Account',
+                            icon: Icons.account_balance_outlined,
+                            accentColor: const Color(0xFF42A5F5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildModeAmountField(
+                            controller: _upiController,
+                            label: 'UPI Wallet',
+                            icon: Icons.qr_code_scanner_rounded,
+                            accentColor: AppTheme.primaryPurple,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildModeAmountField(
+                            controller: _cardController,
+                            label: 'Credit Card',
+                            icon: Icons.credit_card_outlined,
+                            accentColor: AppTheme.primaryCoral,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
@@ -229,7 +356,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Starting mid-month? Enter the money you currently have today so you can track forward without adding old expenses.',
+                              'Starting mid-month? Split your current money across Cash, Bank, UPI, or Card so each wallet tracks accurately from day one.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppTheme.textMuted,

@@ -30,7 +30,7 @@ class DatabaseService {
     final path = join(await getDatabasesPath(), filePath);
     return openDatabase(
       path,
-      version: 4,
+      version: 5,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
         await db.rawQuery('PRAGMA journal_mode = WAL');
@@ -87,6 +87,8 @@ class DatabaseService {
 
     await _createUdharTable(db);
     await _createSubscriptionsTable(db);
+    await _createVouchersTable(db);
+    await _createNotificationLogsTable(db);
     await _createIndexes(db);
     await _seedDefaultCategories(db);
     await _seedDefaultAccounts(db);
@@ -116,6 +118,12 @@ class DatabaseService {
         "entry_kind TEXT DEFAULT 'subscription'",
       );
 
+      await _createIndexes(db);
+      await _seedDefaultAccounts(db);
+    }
+    if (oldVersion < 5) {
+      await _createVouchersTable(db);
+      await _createNotificationLogsTable(db);
       await _createIndexes(db);
       await _seedDefaultAccounts(db);
     }
@@ -242,6 +250,38 @@ class DatabaseService {
     ''');
   }
 
+  Future<void> _createVouchersTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS vouchers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        brand TEXT NOT NULL,
+        code TEXT,
+        value_amount REAL,
+        discount_label TEXT,
+        category TEXT DEFAULT 'Gift Card',
+        expiry_date TEXT NOT NULL,
+        status TEXT DEFAULT 'active' CHECK(status IN ('active', 'redeemed', 'expired')),
+        remind_days_before INTEGER DEFAULT 3,
+        color_hex INTEGER NOT NULL,
+        note TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _createNotificationLogsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS notification_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        topic_key TEXT NOT NULL,
+        day_key TEXT NOT NULL,
+        count INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(topic_key, day_key)
+      )
+    ''');
+  }
+
   Future<void> _createIndexes(Database db) async {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_txn_date ON transactions(date DESC)',
@@ -266,6 +306,9 @@ class DatabaseService {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_goals_status ON savings_goals(status)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_vouchers_status_expiry ON vouchers(status, expiry_date ASC)',
     );
   }
 
@@ -296,18 +339,28 @@ class DatabaseService {
   }
 
   Future<void> _seedDefaultAccounts(Database db) async {
-    final existing = await db.query('accounts', limit: 1);
-    if (existing.isNotEmpty) return;
+    final existing = await db.query('accounts', columns: ['type']);
+    final existingTypes = existing
+        .map((row) => row['type'] as String?)
+        .whereType<String>()
+        .toSet();
 
     final defaults = [
-      {'name': 'Bank Account', 'type': 'bank', 'initial_balance': 0.0, 'color_hex': 0xFF42A5F5, 'icon_key': 'bank', 'is_default': 1},
       {'name': 'Cash in Hand', 'type': 'cash', 'initial_balance': 0.0, 'color_hex': 0xFF2ECC71, 'icon_key': 'cash', 'is_default': 1},
-      {'name': 'Credit Card', 'type': 'card', 'initial_balance': 0.0, 'color_hex': 0xFF9B51E0, 'icon_key': 'card', 'is_default': 1},
+      {'name': 'Bank Account', 'type': 'bank', 'initial_balance': 0.0, 'color_hex': 0xFF42A5F5, 'icon_key': 'bank', 'is_default': 1},
+      {'name': 'UPI Wallet', 'type': 'upi', 'initial_balance': 0.0, 'color_hex': 0xFF9B51E0, 'icon_key': 'upi', 'is_default': 1},
+      {'name': 'Credit Card', 'type': 'card', 'initial_balance': 0.0, 'color_hex': 0xFFFF6B6B, 'icon_key': 'card', 'is_default': 1},
     ];
     final batch = db.batch();
+    var hasInsert = false;
     for (final acc in defaults) {
-      batch.insert('accounts', acc);
+      if (!existingTypes.contains(acc['type'])) {
+        batch.insert('accounts', acc);
+        hasInsert = true;
+      }
     }
-    await batch.commit(noResult: true);
+    if (hasInsert) {
+      await batch.commit(noResult: true);
+    }
   }
 }

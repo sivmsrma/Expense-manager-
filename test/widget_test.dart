@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:finzy/core/services/notification_service.dart';
 import 'package:finzy/core/services/pin_lock_service.dart';
 import 'package:finzy/core/utils/formatters.dart';
 import 'package:finzy/main.dart';
@@ -14,6 +15,7 @@ import 'package:finzy/models/tag_model.dart';
 import 'package:finzy/models/transaction_model.dart';
 import 'package:finzy/models/udhar_model.dart';
 import 'package:finzy/models/user_profile.dart';
+import 'package:finzy/models/voucher_model.dart';
 import 'package:finzy/screens/add_transaction_sheet.dart';
 import 'package:finzy/state/finzy_store.dart';
 
@@ -244,12 +246,38 @@ class InMemoryFinanceStore extends FinanceStore {
     _cats.removeWhere((c) => c.id == id && !c.isDefault);
     notifyListeners();
   }
+
+  @override
+  Future<void> applyModeOpeningBalances(
+    Map<String, double> balancesByType,
+  ) async {
+    for (final entry in balancesByType.entries) {
+      final idx = _accounts.indexWhere((a) => a.type == entry.key);
+      if (idx != -1) {
+        _accounts[idx] = _accounts[idx].copyWith(initialBalance: entry.value);
+      } else {
+        _accounts.add(
+          AccountModel(
+            id: _nextId++,
+            name: entry.key.toUpperCase(),
+            type: entry.key,
+            initialBalance: entry.value,
+            colorHex: 0xFF42A5F5,
+            iconKey: entry.key,
+            isDefault: true,
+          ),
+        );
+      }
+    }
+    notifyListeners();
+  }
 }
 
 class InMemoryPlanningStore extends PlanningStore {
   final List<UdharModel> _udhars = [];
   final List<SubscriptionModel> _subs = [];
   final List<GoalModel> _goals = [];
+  final List<VoucherModel> _vouchers = [];
   int _nextId = 100;
 
   @override
@@ -258,6 +286,8 @@ class InMemoryPlanningStore extends PlanningStore {
   List<SubscriptionModel> get subscriptions => List.unmodifiable(_subs);
   @override
   List<GoalModel> get goals => List.unmodifiable(_goals);
+  @override
+  List<VoucherModel> get vouchers => List.unmodifiable(_vouchers);
 
   @override
   Future<void> load() async => notifyListeners();
@@ -343,6 +373,34 @@ class InMemoryPlanningStore extends PlanningStore {
       );
       notifyListeners();
     }
+  }
+
+  @override
+  Future<void> addVoucher(VoucherModel voucher) async {
+    _vouchers.add(voucher.copyWith(id: voucher.id ?? _nextId++));
+    notifyListeners();
+  }
+
+  @override
+  Future<void> updateVoucher(VoucherModel voucher) async {
+    final idx = _vouchers.indexWhere((v) => v.id == voucher.id);
+    if (idx != -1) {
+      _vouchers[idx] = voucher;
+      notifyListeners();
+    }
+  }
+
+  @override
+  Future<void> toggleRedeemVoucher(VoucherModel voucher) async {
+    await updateVoucher(
+      voucher.copyWith(status: voucher.isRedeemed ? 'active' : 'redeemed'),
+    );
+  }
+
+  @override
+  Future<void> deleteVoucher(int id) async {
+    _vouchers.removeWhere((v) => v.id == id);
+    notifyListeners();
   }
 }
 
@@ -444,6 +502,43 @@ void main() {
       expect(store.subscriptions.first.expiryDate, DateTime(2026, 2, 28));
       expect(store.transactions.length, 2);
     });
+
+    test('Vouchers 3-day expiry alerts & max 2 per day topic cap', () {
+      final now = DateTime(2026, 12, 11, 8, 0);
+      final vouchers = [
+        VoucherModel(
+          id: 1,
+          brand: 'Amazon',
+          title: 'Gift Card',
+          code: 'AMZ500',
+          valueAmount: 500,
+          expiryDate: DateTime(2026, 12, 14),
+          colorHex: 0xFFFF6B6B,
+        ),
+        VoucherModel(
+          id: 2,
+          brand: 'Swiggy',
+          title: 'Flat ₹150 Off',
+          code: 'SWG150',
+          valueAmount: 150,
+          expiryDate: DateTime(2026, 12, 14),
+          colorHex: 0xFFFFA726,
+        ),
+      ];
+
+      final plan = NotificationService.buildVoucherReminderPlan(vouchers, now);
+      // Alerts must cover Dec 11, 12, 13, 14 (4 days * max 2/day = 8 total)
+      expect(plan.length, 8);
+      final perDay = <String, int>{};
+      for (final item in plan) {
+        final key =
+            '${item.scheduledAt.year}-${item.scheduledAt.month}-${item.scheduledAt.day}';
+        perDay[key] = (perDay[key] ?? 0) + 1;
+      }
+      for (final count in perDay.values) {
+        expect(count, lessThanOrEqualTo(2));
+      }
+    });
   });
 
   group('Finzy Modular UI Navigation', () {
@@ -462,7 +557,14 @@ void main() {
         find.widgetWithText(TextField, 'Enter your name (e.g. Rohan)'),
         'Kabir',
       );
-      await tester.enterText(find.widgetWithText(TextField, '0'), '15000');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Cash in Hand'),
+        '5000',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Bank Account'),
+        '10000',
+      );
       await tester.tap(find.text('Start Tracking'));
       await tester.pumpAndSettle();
 

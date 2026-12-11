@@ -3,23 +3,28 @@ import 'package:material_ui/material_ui.dart';
 import '../core/db/daos/goal_dao.dart';
 import '../core/db/daos/subscription_dao.dart';
 import '../core/db/daos/udhar_dao.dart';
+import '../core/db/daos/voucher_dao.dart';
 import '../core/services/notification_service.dart';
 import '../models/goal_model.dart';
 import '../models/subscription_model.dart';
 import '../models/udhar_model.dart';
+import '../models/voucher_model.dart';
 
 class PlanningStore extends ChangeNotifier {
   final UdharDao _udharDao = UdharDao();
   final SubscriptionDao _subscriptionDao = SubscriptionDao();
   final GoalDao _goalDao = GoalDao();
+  final VoucherDao _voucherDao = VoucherDao();
 
   List<UdharModel> _udharEntries = [];
   List<SubscriptionModel> _subscriptions = [];
   List<GoalModel> _goals = [];
+  List<VoucherModel> _vouchers = [];
 
   List<UdharModel> get udharEntries => List.unmodifiable(_udharEntries);
   List<SubscriptionModel> get subscriptions => List.unmodifiable(_subscriptions);
   List<GoalModel> get goals => List.unmodifiable(_goals);
+  List<VoucherModel> get vouchers => List.unmodifiable(_vouchers);
 
   double get pendingUdharToReceive {
     double sum = 0;
@@ -57,15 +62,26 @@ class PlanningStore extends ChangeNotifier {
   List<SubscriptionModel> get expiringSoonSubscriptions =>
       subscriptions.where((s) => s.isExpiringSoon()).toList();
 
+  List<VoucherModel> get activeVouchers =>
+      vouchers.where((v) => !v.isRedeemed && !v.isExpired()).toList();
+
+  List<VoucherModel> get expiringSoonVouchers =>
+      vouchers.where((v) => v.isExpiringSoon(withinDays: 3)).toList();
+
+  double get activeVoucherTotalValue =>
+      activeVouchers.fold<double>(0, (sum, v) => sum + (v.valueAmount ?? 0));
+
   Future<void> load() async {
     final results = await Future.wait([
       _udharDao.getAll(),
       _subscriptionDao.getAll(),
       _goalDao.getAll(),
+      _voucherDao.getAll(),
     ]);
     _udharEntries = results[0] as List<UdharModel>;
     _subscriptions = results[1] as List<SubscriptionModel>;
     _goals = results[2] as List<GoalModel>;
+    _vouchers = results[3] as List<VoucherModel>;
     notifyListeners();
   }
 
@@ -167,6 +183,41 @@ class PlanningStore extends ChangeNotifier {
   Future<void> deleteGoal(int id) async {
     await _goalDao.delete(id);
     _goals = await _goalDao.getAll();
+    notifyListeners();
+  }
+
+  Future<void> addVoucher(VoucherModel voucher) async {
+    if (voucher.isActive && voucher.remindDaysBefore >= 0) {
+      await NotificationService.instance.requestPermissions();
+    }
+    await _voucherDao.insert(voucher);
+    _vouchers = await _voucherDao.getAll();
+    await NotificationService.instance.syncVoucherReminders(_vouchers);
+    notifyListeners();
+  }
+
+  Future<void> updateVoucher(VoucherModel voucher) async {
+    if (voucher.isActive && voucher.remindDaysBefore >= 0) {
+      await NotificationService.instance.requestPermissions();
+    }
+    await _voucherDao.update(voucher);
+    _vouchers = await _voucherDao.getAll();
+    await NotificationService.instance.syncVoucherReminders(_vouchers);
+    notifyListeners();
+  }
+
+  Future<void> toggleRedeemVoucher(VoucherModel voucher) async {
+    final nextStatus = voucher.isRedeemed ? 'active' : 'redeemed';
+    await _voucherDao.update(voucher.copyWith(status: nextStatus));
+    _vouchers = await _voucherDao.getAll();
+    await NotificationService.instance.syncVoucherReminders(_vouchers);
+    notifyListeners();
+  }
+
+  Future<void> deleteVoucher(int id) async {
+    await _voucherDao.delete(id);
+    _vouchers = await _voucherDao.getAll();
+    await NotificationService.instance.syncVoucherReminders(_vouchers);
     notifyListeners();
   }
 }

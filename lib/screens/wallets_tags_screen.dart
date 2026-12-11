@@ -123,6 +123,9 @@ class _WalletsTagsScreenState extends State<WalletsTagsScreen>
         } else {
           await finance.updateAccount(model);
         }
+        if (context.mounted) {
+          await FinzyScope.of(context).syncOpeningBalanceFromWallets();
+        }
       }
     }
     nameCtrl.dispose();
@@ -382,7 +385,13 @@ class _WalletsTagsScreenState extends State<WalletsTagsScreen>
                             color: AppTheme.expenseRed,
                             size: 20,
                           ),
-                          onPressed: () => finance.deleteAccount(acc.id!),
+                          onPressed: () async {
+                            await finance.deleteAccount(acc.id!);
+                            if (context.mounted) {
+                              await FinzyScope.of(context)
+                                  .syncOpeningBalanceFromWallets();
+                            }
+                          },
                         ),
                     ],
                   ),

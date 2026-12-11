@@ -81,6 +81,21 @@ class FinanceStore extends ChangeNotifier {
           if (tag.id != null) tag.id!: tag,
       };
 
+  double get totalAccountInitialBalance =>
+      accounts.fold<double>(0, (sum, a) => sum + a.initialBalance);
+
+  AccountModel? defaultAccountForPaymentMode(String mode) {
+    if (accounts.isEmpty) return null;
+    final lower = mode.toLowerCase();
+    final direct = accounts.where((a) => a.type == lower);
+    if (direct.isNotEmpty) return direct.first;
+    if (lower == 'upi') {
+      final bank = accounts.where((a) => a.type == 'bank');
+      if (bank.isNotEmpty) return bank.first;
+    }
+    return accounts.first;
+  }
+
   double balanceForAccount(AccountModel account) {
     final delta = account.id == null ? 0.0 : (_accountDeltas[account.id!] ?? 0.0);
     return account.initialBalance + delta;
@@ -252,6 +267,14 @@ class FinanceStore extends ChangeNotifier {
     await _accountDao.delete(id);
     _accounts = await _accountDao.getAll();
     await _refreshAggregates();
+    notifyListeners();
+  }
+
+  Future<void> applyModeOpeningBalances(
+    Map<String, double> balancesByType,
+  ) async {
+    await _accountDao.upsertModeOpeningBalances(balancesByType);
+    _accounts = await _accountDao.getAll();
     notifyListeners();
   }
 

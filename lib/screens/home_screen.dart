@@ -14,6 +14,7 @@ import 'home_widgets/home_balance_card.dart';
 import 'home_widgets/home_quick_templates.dart';
 import 'home_widgets/home_wallets_strip.dart';
 import 'subscriptions_screen.dart';
+import 'vouchers_screen.dart';
 import 'wallets_tags_screen.dart';
 
 enum HomeQuickFilter { all, today, week, month, custom }
@@ -211,7 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
               themePreset: profile.themePreset,
               title: isAllFilter ? 'Total Balance' : 'Period Net',
               amount: displayBalance,
-              openingBalance: profile.openingBalance,
+              openingBalance: store.effectiveOpeningBalance,
               showOpeningChip: isAllFilter,
               safeToSpendToday: finance.safeToSpendToday,
             ),
@@ -266,6 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _pushScreen(const SubscriptionsScreen()),
               onOpenBudgets: () => _pushScreen(const BudgetsScreen()),
               onOpenGoals: () => _pushScreen(const GoalsScreen()),
+              onOpenVouchers: () => _pushScreen(const VouchersScreen()),
             ),
             const SizedBox(height: 16),
 

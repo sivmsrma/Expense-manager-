@@ -12,6 +12,7 @@ import 'budgets_screen.dart';
 import 'category_manager_screen.dart';
 import 'goals_screen.dart';
 import 'subscriptions_screen.dart';
+import 'vouchers_screen.dart';
 import 'wallets_tags_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -402,66 +403,140 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _editProfileAndOpeningBalance(FinzyStore store) async {
     final nameController = TextEditingController(text: store.userName);
-    final balanceController = TextEditingController(
-      text: store.openingBalance == store.openingBalance.truncateToDouble()
-          ? store.openingBalance.toStringAsFixed(0)
-          : store.openingBalance.toStringAsFixed(2),
+
+    double initialForType(String type) {
+      final matches = store.accounts.where((a) => a.type == type);
+      if (matches.isEmpty) return 0;
+      return matches.fold<double>(0, (sum, a) => sum + a.initialBalance);
+    }
+
+    String fmtInit(double val) => val == val.truncateToDouble()
+        ? val.toStringAsFixed(0)
+        : val.toStringAsFixed(2);
+
+    final cashCtrl = TextEditingController(
+      text: fmtInit(initialForType('cash')),
     );
+    final bankCtrl = TextEditingController(
+      text: fmtInit(initialForType('bank')),
+    );
+    final upiCtrl = TextEditingController(
+      text: fmtInit(initialForType('upi')),
+    );
+    final cardCtrl = TextEditingController(
+      text: fmtInit(initialForType('card')),
+    );
+
+    double parseCtrl(TextEditingController c) {
+      final raw = c.text.trim().replaceAll(',', '');
+      if (raw.isEmpty) return 0;
+      final parsed = double.tryParse(raw);
+      return (parsed != null && parsed >= 0) ? parsed : 0;
+    }
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Profile & Opening Balance'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Display Name'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: balanceController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) {
+          final total = parseCtrl(cashCtrl) +
+              parseCtrl(bankCtrl) +
+              parseCtrl(upiCtrl) +
+              parseCtrl(cardCtrl);
+          Widget modeField(String label, TextEditingController ctrl) =>
+              TextField(
+                controller: ctrl,
+                onChanged: (_) => setDlg(() {}),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                ],
+                decoration: InputDecoration(
+                  labelText: label,
+                  prefixText: '₹ ',
+                  isDense: true,
+                ),
+              );
+
+          return AlertDialog(
+            title: const Text('Profile & Opening Balances'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Display Name',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Opening by Mode',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      Text(
+                        'Total: ${CurrencyFormatter.format(total)}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: AppTheme.incomeGreen,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  modeField('Cash in Hand', cashCtrl),
+                  const SizedBox(height: 8),
+                  modeField('Bank Account', bankCtrl),
+                  const SizedBox(height: 8),
+                  modeField('UPI Wallet', upiCtrl),
+                  const SizedBox(height: 8),
+                  modeField('Credit Card', cardCtrl),
+                ],
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-              ],
-              decoration: const InputDecoration(
-                labelText: 'Opening Balance (₹)',
-              ),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save'),
-          ),
-        ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        },
       ),
     );
 
     if (saved == true) {
       final name = nameController.text.trim();
-      final rawBal = balanceController.text.trim().replaceAll(',', '');
-      final parsedBal = rawBal.isEmpty ? 0.0 : double.tryParse(rawBal);
-      await store.updateProfile(
+      await store.updateMultiModeOpeningBalances(
         name: name.isEmpty ? store.userName : name,
-        openingBalance: parsedBal != null && parsedBal >= 0
-            ? parsedBal
-            : store.openingBalance,
+        balancesByType: {
+          'cash': parseCtrl(cashCtrl),
+          'bank': parseCtrl(bankCtrl),
+          'upi': parseCtrl(upiCtrl),
+          'card': parseCtrl(cardCtrl),
+        },
       );
     }
 
     nameController.dispose();
-    balanceController.dispose();
+    cashCtrl.dispose();
+    bankCtrl.dispose();
+    upiCtrl.dispose();
+    cardCtrl.dispose();
   }
 
   Future<void> _showStorageDialog() async {
@@ -477,6 +552,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           '• Transactions: ${info.transactionCount}\n'
           '• Lending Entries: ${info.udharCount}\n'
           '• Subscriptions / Bills: ${info.subscriptionCount}\n'
+          '• Vouchers & Coupons: ${info.voucherCount}\n'
           '• Database Size: ${info.formattedSize}\n\n'
           'Finzy is 100% offline. No data ever leaves your device unless you export a backup.',
         ),
@@ -593,6 +669,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => const SubscriptionsScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, indent: 60),
+                    _SettingsRow(
+                      icon: Icons.confirmation_number_outlined,
+                      iconColor: const Color(0xFFFFA726),
+                      title: 'Vouchers & Coupons',
+                      trailingText: store.expiringSoonVouchers.isNotEmpty
+                          ? '${store.expiringSoonVouchers.length} expiring'
+                          : '${store.activeVouchers.length} active',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const VouchersScreen(),
                         ),
                       ),
                     ),

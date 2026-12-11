@@ -128,9 +128,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       final store = FinzyScope.of(context);
       _selectedPaymentMode ??=
           widget.initialApp != null ? 'UPI' : store.defaultPaymentMode;
-      _selectedAccountId ??= store.accounts.isNotEmpty
-          ? store.accounts.first.id
-          : null;
+      _selectedAccountId ??= store.financeStore
+              .defaultAccountForPaymentMode(_selectedPaymentMode!)
+              ?.id ??
+          (store.accounts.isNotEmpty ? store.accounts.first.id : null);
       _ensureValidCategorySelected();
     }
   }
@@ -400,8 +401,15 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      onTap: () =>
-                          setState(() => _selectedPaymentMode = mode.label),
+                      onTap: () => setState(() {
+                        _selectedPaymentMode = mode.label;
+                        final matched = FinzyScope.of(context)
+                            .financeStore
+                            .defaultAccountForPaymentMode(mode.label);
+                        if (matched != null) {
+                          _selectedAccountId = matched.id;
+                        }
+                      }),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 160),
                         padding: const EdgeInsets.symmetric(vertical: 9),

@@ -11,6 +11,7 @@ import '../models/tag_model.dart';
 import '../models/transaction_model.dart';
 import '../models/udhar_model.dart';
 import '../models/user_profile.dart';
+import '../models/voucher_model.dart';
 import 'finance_store.dart';
 import 'planning_store.dart';
 import 'profile_store.dart';
@@ -57,8 +58,14 @@ class FinzyStore extends ChangeNotifier {
   UserProfile get profile => profileStore.profile;
   bool get isOnboarded => profileStore.isOnboarded;
   String get userName => profileStore.userName;
-  double get openingBalance => profileStore.openingBalance;
+  double get openingBalance => effectiveOpeningBalance;
   String get defaultPaymentMode => profileStore.defaultPaymentMode;
+
+  double get effectiveOpeningBalance {
+    final accountTotal = financeStore.totalAccountInitialBalance;
+    if (accountTotal > 0) return accountTotal;
+    return profileStore.openingBalance;
+  }
 
   // Finance delegates
   List<CategoryModel> get categories => financeStore.categories;
@@ -78,6 +85,11 @@ class FinzyStore extends ChangeNotifier {
   List<UdharModel> get udharEntries => planningStore.udharEntries;
   List<SubscriptionModel> get subscriptions => planningStore.subscriptions;
   List<GoalModel> get goals => planningStore.goals;
+  List<VoucherModel> get vouchers => planningStore.vouchers;
+  List<VoucherModel> get activeVouchers => planningStore.activeVouchers;
+  List<VoucherModel> get expiringSoonVouchers =>
+      planningStore.expiringSoonVouchers;
+  double get activeVoucherTotalValue => planningStore.activeVoucherTotalValue;
   double get pendingUdharToReceive => planningStore.pendingUdharToReceive;
   double get pendingUdharToPay => planningStore.pendingUdharToPay;
   double get pendingUdharBalanceImpact => planningStore.pendingUdharBalanceImpact;
@@ -95,7 +107,7 @@ class FinzyStore extends ChangeNotifier {
         expense += txn.amount;
       }
     }
-    return openingBalance + income - expense + pendingUdharBalanceImpact;
+    return effectiveOpeningBalance + income - expense + pendingUdharBalanceImpact;
   }
 
   Future<void> loadAll() async {
@@ -110,6 +122,7 @@ class FinzyStore extends ChangeNotifier {
       await NotificationService.instance.rescheduleAll(
         planningStore.subscriptions,
         transactions: financeStore.transactions,
+        vouchers: planningStore.vouchers,
       );
     } finally {
       _isLoading = false;
@@ -120,13 +133,39 @@ class FinzyStore extends ChangeNotifier {
   // Convenience proxies for tests & screens
   Future<void> completeOnboarding({
     required String name,
-    required double openingBalance,
+    double openingBalance = 0,
+    Map<String, double>? openingBalancesByMode,
     required String defaultPaymentMode,
-  }) => profileStore.completeOnboarding(
-        name: name,
-        openingBalance: openingBalance,
-        defaultPaymentMode: defaultPaymentMode,
+  }) async {
+    var effectiveTotal = openingBalance;
+    if (openingBalancesByMode != null && openingBalancesByMode.isNotEmpty) {
+      effectiveTotal = openingBalancesByMode.values.fold<double>(
+        0,
+        (sum, val) => sum + val,
       );
+      await financeStore.applyModeOpeningBalances(openingBalancesByMode);
+    }
+    await profileStore.completeOnboarding(
+      name: name,
+      openingBalance: effectiveTotal,
+      defaultPaymentMode: defaultPaymentMode,
+    );
+  }
+
+  Future<void> updateMultiModeOpeningBalances({
+    String? name,
+    required Map<String, double> balancesByType,
+  }) async {
+    final total = balancesByType.values.fold<double>(0, (s, v) => s + v);
+    await financeStore.applyModeOpeningBalances(balancesByType);
+    await profileStore.updateProfile(name: name, openingBalance: total);
+  }
+
+  Future<void> syncOpeningBalanceFromWallets() async {
+    await profileStore.updateProfile(
+      openingBalance: financeStore.totalAccountInitialBalance,
+    );
+  }
 
   Future<void> updateProfile({
     String? name,
@@ -162,6 +201,13 @@ class FinzyStore extends ChangeNotifier {
       planningStore.updateSubscription(sub);
   Future<void> deleteSubscription(int id) =>
       planningStore.deleteSubscription(id);
+  Future<void> addVoucher(VoucherModel voucher) =>
+      planningStore.addVoucher(voucher);
+  Future<void> updateVoucher(VoucherModel voucher) =>
+      planningStore.updateVoucher(voucher);
+  Future<void> toggleRedeemVoucher(VoucherModel voucher) =>
+      planningStore.toggleRedeemVoucher(voucher);
+  Future<void> deleteVoucher(int id) => planningStore.deleteVoucher(id);
 
   Future<void> renewSubscription(
     SubscriptionModel sub, {
