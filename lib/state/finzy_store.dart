@@ -1,87 +1,89 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/db/database_helper.dart';
 import '../core/services/notification_service.dart';
-import '../core/services/profile_service.dart';
+import '../models/account_model.dart';
+import '../models/budget_model.dart';
 import '../models/category_model.dart';
+import '../models/goal_model.dart';
+import '../models/quick_template_model.dart';
 import '../models/subscription_model.dart';
+import '../models/tag_model.dart';
 import '../models/transaction_model.dart';
 import '../models/udhar_model.dart';
 import '../models/user_profile.dart';
+import 'finance_store.dart';
+import 'planning_store.dart';
+import 'profile_store.dart';
 
+export 'finance_store.dart';
+export 'planning_store.dart';
+export 'profile_store.dart';
+
+/// Lightweight coordinator combining the 3 focused stores so screens can
+/// either listen globally or subscribe selectively to Profile / Finance / Planning.
 class FinzyStore extends ChangeNotifier {
-  final DatabaseHelper _db = DatabaseHelper.instance;
+  final ProfileStore profileStore;
+  final FinanceStore financeStore;
+  final PlanningStore planningStore;
 
-  List<CategoryModel> _categories = [];
-  List<TransactionModel> _transactions = [];
-  List<UdharModel> _udharEntries = [];
-  List<SubscriptionModel> _subscriptions = [];
-  UserProfile _profile = const UserProfile(name: '');
   bool _isLoading = true;
 
-  List<CategoryModel> get categories => List.unmodifiable(_categories);
-  List<TransactionModel> get transactions => List.unmodifiable(_transactions);
-  List<UdharModel> get udharEntries => List.unmodifiable(_udharEntries);
-  List<SubscriptionModel> get subscriptions => List.unmodifiable(_subscriptions);
-  UserProfile get profile => _profile;
+  FinzyStore({
+    ProfileStore? profileStore,
+    FinanceStore? financeStore,
+    PlanningStore? planningStore,
+  }) : profileStore = profileStore ?? ProfileStore(),
+       financeStore = financeStore ?? FinanceStore(),
+       planningStore = planningStore ?? PlanningStore() {
+    this.profileStore.addListener(notifyListeners);
+    this.financeStore.addListener(notifyListeners);
+    this.planningStore.addListener(notifyListeners);
+  }
+
+  @override
+  void dispose() {
+    profileStore.removeListener(notifyListeners);
+    financeStore.removeListener(notifyListeners);
+    planningStore.removeListener(notifyListeners);
+    profileStore.dispose();
+    financeStore.dispose();
+    planningStore.dispose();
+    super.dispose();
+  }
+
   bool get isLoading => _isLoading;
 
-  bool get isOnboarded => _profile.isOnboarded;
-  String get userName => _profile.name.isEmpty ? 'Friend' : _profile.name;
-  double get openingBalance => _profile.openingBalance;
-  String get defaultPaymentMode => _profile.defaultPaymentMode;
+  // Profile delegates
+  UserProfile get profile => profileStore.profile;
+  bool get isOnboarded => profileStore.isOnboarded;
+  String get userName => profileStore.userName;
+  double get openingBalance => profileStore.openingBalance;
+  String get defaultPaymentMode => profileStore.defaultPaymentMode;
 
-  List<CategoryModel> get expenseCategories =>
-      categories.where((c) => c.type == 'expense').toList();
+  // Finance delegates
+  List<CategoryModel> get categories => financeStore.categories;
+  List<CategoryModel> get expenseCategories => financeStore.expenseCategories;
+  List<CategoryModel> get incomeCategories => financeStore.incomeCategories;
+  Map<int, CategoryModel> get categoryById => financeStore.categoryById;
+  List<TransactionModel> get transactions => financeStore.transactions;
+  List<AccountModel> get accounts => financeStore.accounts;
+  Map<int, AccountModel> get accountById => financeStore.accountById;
+  List<BudgetModel> get budgets => financeStore.budgets;
+  List<BudgetProgress> get budgetProgressList => financeStore.budgetProgressList;
+  List<TagModel> get tags => financeStore.tags;
+  Map<int, TagModel> get tagById => financeStore.tagById;
+  List<QuickTemplateModel> get templates => financeStore.templates;
 
-  List<CategoryModel> get incomeCategories =>
-      categories.where((c) => c.type == 'income').toList();
-
-  Map<int, CategoryModel> get categoryById => {
-        for (final cat in categories)
-          if (cat.id != null) cat.id!: cat,
-      };
-
-  CategoryModel? categoryFor(int? categoryId) =>
-      categoryId == null ? null : categoryById[categoryId];
-
-  double get pendingUdharToReceive {
-    double sum = 0;
-    for (final u in udharEntries) {
-      if (u.isPending && u.isGiven) sum += u.amount;
-    }
-    return sum;
-  }
-
-  double get pendingUdharToPay {
-    double sum = 0;
-    for (final u in udharEntries) {
-      if (u.isPending && !u.isGiven) sum += u.amount;
-    }
-    return sum;
-  }
-
-  double get pendingUdharBalanceImpact {
-    double impact = 0;
-    for (final u in udharEntries) {
-      if (!u.isPending || !u.affectBalance) continue;
-      impact += u.isGiven ? -u.amount : u.amount;
-    }
-    return impact;
-  }
-
-  double get monthlySubscriptionSpend {
-    double sum = 0;
-    for (final sub in subscriptions) {
-      if (sub.isActive) {
-        sum += sub.monthlyEquivalent;
-      }
-    }
-    return sum;
-  }
-
+  // Planning delegates
+  List<UdharModel> get udharEntries => planningStore.udharEntries;
+  List<SubscriptionModel> get subscriptions => planningStore.subscriptions;
+  List<GoalModel> get goals => planningStore.goals;
+  double get pendingUdharToReceive => planningStore.pendingUdharToReceive;
+  double get pendingUdharToPay => planningStore.pendingUdharToPay;
+  double get pendingUdharBalanceImpact => planningStore.pendingUdharBalanceImpact;
+  double get monthlySubscriptionSpend => planningStore.monthlySubscriptionSpend;
   List<SubscriptionModel> get expiringSoonSubscriptions =>
-      subscriptions.where((s) => s.isExpiringSoon()).toList();
+      planningStore.expiringSoonSubscriptions;
 
   double computeAllTimeBalance() {
     double income = 0;
@@ -100,195 +102,95 @@ class FinzyStore extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      final results = await Future.wait([
-        _db.getCategories(),
-        _db.getTransactions(),
-        _db.getUdharEntries(),
-        _db.getSubscriptions(),
-        ProfileService.loadProfile(),
+      await Future.wait([
+        profileStore.load(),
+        financeStore.load(),
+        planningStore.load(),
       ]);
-      _categories = results[0] as List<CategoryModel>;
-      _transactions = results[1] as List<TransactionModel>;
-      _udharEntries = results[2] as List<UdharModel>;
-      _subscriptions = results[3] as List<SubscriptionModel>;
-      _profile = results[4] as UserProfile;
-      await NotificationService.instance.rescheduleAll(_subscriptions);
+      await NotificationService.instance.rescheduleAll(
+        planningStore.subscriptions,
+        transactions: financeStore.transactions,
+      );
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
+  // Convenience proxies for tests & screens
   Future<void> completeOnboarding({
     required String name,
     required double openingBalance,
     required String defaultPaymentMode,
-  }) async {
-    _profile = UserProfile(
-      name: name.trim(),
-      openingBalance: openingBalance,
-      defaultPaymentMode: defaultPaymentMode,
-      isOnboarded: true,
-    );
-    await ProfileService.saveProfile(_profile);
-    notifyListeners();
-  }
+  }) => profileStore.completeOnboarding(
+        name: name,
+        openingBalance: openingBalance,
+        defaultPaymentMode: defaultPaymentMode,
+      );
 
   Future<void> updateProfile({
     String? name,
     double? openingBalance,
     String? defaultPaymentMode,
-  }) async {
-    _profile = _profile.copyWith(
-      name: name?.trim(),
-      openingBalance: openingBalance,
-      defaultPaymentMode: defaultPaymentMode,
-    );
-    await ProfileService.saveProfile(_profile);
-    notifyListeners();
-  }
+    String? themeKey,
+  }) => profileStore.updateProfile(
+        name: name,
+        openingBalance: openingBalance,
+        defaultPaymentMode: defaultPaymentMode,
+        themeKey: themeKey,
+      );
 
   Future<void> setDefaultPaymentMode(String mode) =>
-      updateProfile(defaultPaymentMode: mode);
+      profileStore.updateProfile(defaultPaymentMode: mode);
 
-  Future<void> setUserName(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return Future.value();
-    return updateProfile(name: trimmed);
-  }
-
-  Future<void> addTransaction(TransactionModel txn) async {
-    await _db.insertTransaction(txn);
-    _transactions = await _db.getTransactions();
-    notifyListeners();
-  }
-
-  Future<void> updateTransaction(TransactionModel txn) async {
-    await _db.updateTransaction(txn);
-    _transactions = await _db.getTransactions();
-    notifyListeners();
-  }
-
-  Future<void> deleteTransaction(int id) async {
-    await _db.deleteTransaction(id);
-    _transactions = await _db.getTransactions();
-    notifyListeners();
-  }
-
-  Future<void> addCategory(CategoryModel category) async {
-    await _db.insertCategory(category);
-    _categories = await _db.getCategories();
-    notifyListeners();
-  }
-
-  Future<void> deleteCategory(int id) async {
-    await _db.deleteCategory(id);
-    final results = await Future.wait([
-      _db.getCategories(),
-      _db.getTransactions(),
-    ]);
-    _categories = results[0] as List<CategoryModel>;
-    _transactions = results[1] as List<TransactionModel>;
-    notifyListeners();
-  }
-
-  Future<void> addUdhar(UdharModel entry) async {
-    await _db.insertUdhar(entry);
-    _udharEntries = await _db.getUdharEntries();
-    notifyListeners();
-  }
-
-  Future<void> updateUdhar(UdharModel entry) async {
-    await _db.updateUdhar(entry);
-    _udharEntries = await _db.getUdharEntries();
-    notifyListeners();
-  }
-
-  Future<void> toggleSettleUdhar(UdharModel entry) async {
-    final nowSettling = entry.isPending;
-    final updated = entry.copyWith(
-      status: nowSettling ? 'settled' : 'pending',
-      settledAt: nowSettling ? DateTime.now() : null,
-      clearSettledAt: !nowSettling,
-    );
-    await _db.updateUdhar(updated);
-    _udharEntries = await _db.getUdharEntries();
-    notifyListeners();
-  }
-
-  Future<void> deleteUdhar(int id) async {
-    await _db.deleteUdhar(id);
-    _udharEntries = await _db.getUdharEntries();
-    notifyListeners();
-  }
-
-  Future<void> addSubscription(SubscriptionModel sub) async {
-    if (sub.remindDaysBefore >= 0 && sub.isActive) {
-      await NotificationService.instance.requestPermissions();
-    }
-    final insertedId = await _db.insertSubscription(sub);
-    _subscriptions = await _db.getSubscriptions();
-    final saved = sub.copyWith(id: insertedId);
-    await NotificationService.instance.syncSubscriptionReminders(saved);
-    notifyListeners();
-  }
-
-  Future<void> updateSubscription(SubscriptionModel sub) async {
-    if (sub.remindDaysBefore >= 0 && sub.isActive) {
-      await NotificationService.instance.requestPermissions();
-    }
-    await _db.updateSubscription(sub);
-    _subscriptions = await _db.getSubscriptions();
-    await NotificationService.instance.syncSubscriptionReminders(sub);
-    notifyListeners();
-  }
+  Future<void> addTransaction(TransactionModel txn) =>
+      financeStore.addTransaction(txn);
+  Future<void> updateTransaction(TransactionModel txn) =>
+      financeStore.updateTransaction(txn);
+  Future<void> deleteTransaction(int id) => financeStore.deleteTransaction(id);
+  Future<void> addCategory(CategoryModel cat) => financeStore.addCategory(cat);
+  Future<void> deleteCategory(int id) => financeStore.deleteCategory(id);
+  Future<void> addUdhar(UdharModel entry) => planningStore.addUdhar(entry);
+  Future<void> updateUdhar(UdharModel entry) =>
+      planningStore.updateUdhar(entry);
+  Future<void> toggleSettleUdhar(UdharModel entry) =>
+      planningStore.toggleSettleUdhar(entry);
+  Future<void> deleteUdhar(int id) => planningStore.deleteUdhar(id);
+  Future<void> addSubscription(SubscriptionModel sub) =>
+      planningStore.addSubscription(sub);
+  Future<void> updateSubscription(SubscriptionModel sub) =>
+      planningStore.updateSubscription(sub);
+  Future<void> deleteSubscription(int id) =>
+      planningStore.deleteSubscription(id);
 
   Future<void> renewSubscription(
     SubscriptionModel sub, {
     bool logExpense = true,
   }) async {
-    final nextExpiry = sub.computeNextExpiryDate();
-    final updated = sub.copyWith(
-      expiryDate: nextExpiry,
-      status: 'active',
-    );
-    await _db.updateSubscription(updated);
-    await NotificationService.instance.syncSubscriptionReminders(updated);
-
+    await planningStore.markSubscriptionRenewed(sub);
     if (logExpense) {
-      final matchingCategory = expenseCategories.where(
+      final matching = expenseCategories.where(
         (c) =>
             c.iconKey == 'entertainment' ||
             c.iconKey == 'bills' ||
             c.iconKey == 'subscriptions',
       );
-      final categoryId = matchingCategory.isNotEmpty
-          ? matchingCategory.first.id
+      final categoryId = matching.isNotEmpty
+          ? matching.first.id
           : (expenseCategories.isNotEmpty ? expenseCategories.first.id : null);
 
-      await _db.insertTransaction(
+      await financeStore.addTransaction(
         TransactionModel(
           amount: sub.amount,
           type: 'expense',
           categoryId: categoryId,
           paymentMode: sub.paymentMode,
           merchantName: sub.name,
-          note: '${sub.billingCycleLabel} subscription renewal',
+          note: '${sub.billingCycleLabel} ${sub.entryKindLabel.toLowerCase()} renewal',
           date: DateTime.now(),
         ),
       );
-      _transactions = await _db.getTransactions();
     }
-
-    _subscriptions = await _db.getSubscriptions();
-    notifyListeners();
-  }
-
-  Future<void> deleteSubscription(int id) async {
-    await _db.deleteSubscription(id);
-    await NotificationService.instance.cancelSubscriptionReminders(id);
-    _subscriptions = await _db.getSubscriptions();
-    notifyListeners();
   }
 }
 

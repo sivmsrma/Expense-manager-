@@ -6,6 +6,7 @@ class SubscriptionPreset {
   final int colorHex;
   final double defaultAmount;
   final String defaultCycle;
+  final String defaultKind;
 
   const SubscriptionPreset({
     required this.key,
@@ -13,6 +14,7 @@ class SubscriptionPreset {
     required this.colorHex,
     required this.defaultAmount,
     required this.defaultCycle,
+    this.defaultKind = 'subscription',
   });
 }
 
@@ -20,6 +22,7 @@ class SubscriptionModel {
   final int? id;
   final String name;
   final String serviceKey;
+  final String entryKind; // 'subscription' | 'emi' | 'card_bill'
   final int colorHex;
   final double amount;
   final String billingCycle; // 'monthly' | 'quarterly' | 'yearly' | 'custom'
@@ -35,6 +38,7 @@ class SubscriptionModel {
     this.id,
     required this.name,
     required this.serviceKey,
+    this.entryKind = 'subscription',
     required this.colorHex,
     required this.amount,
     required this.billingCycle,
@@ -50,6 +54,17 @@ class SubscriptionModel {
   Color get color => Color(colorHex);
   IconData get icon => serviceIcons[serviceKey] ?? Icons.subscriptions_rounded;
   bool get isActive => status == 'active';
+
+  String get entryKindLabel {
+    switch (entryKind) {
+      case 'emi':
+        return 'EMI';
+      case 'card_bill':
+        return 'Card Bill';
+      default:
+        return 'OTT / Sub';
+    }
+  }
 
   String get billingCycleLabel {
     switch (billingCycle) {
@@ -110,6 +125,7 @@ class SubscriptionModel {
     int? id,
     String? name,
     String? serviceKey,
+    String? entryKind,
     int? colorHex,
     double? amount,
     String? billingCycle,
@@ -125,6 +141,7 @@ class SubscriptionModel {
       id: id ?? this.id,
       name: name ?? this.name,
       serviceKey: serviceKey ?? this.serviceKey,
+      entryKind: entryKind ?? this.entryKind,
       colorHex: colorHex ?? this.colorHex,
       amount: amount ?? this.amount,
       billingCycle: billingCycle ?? this.billingCycle,
@@ -142,6 +159,7 @@ class SubscriptionModel {
         'id': id,
         'name': name,
         'service_key': serviceKey,
+        'entry_kind': entryKind,
         'color_hex': colorHex,
         'amount': amount,
         'billing_cycle': billingCycle,
@@ -159,6 +177,7 @@ class SubscriptionModel {
         id: map['id'] as int?,
         name: map['name'] as String,
         serviceKey: map['service_key'] as String? ?? 'custom',
+        entryKind: map['entry_kind'] as String? ?? 'subscription',
         colorHex: (map['color_hex'] as num).toInt(),
         amount: (map['amount'] as num).toDouble(),
         billingCycle: map['billing_cycle'] as String? ?? 'monthly',
@@ -181,6 +200,8 @@ class SubscriptionModel {
     'zee5': Icons.tv_rounded,
     'icloud': Icons.cloud_rounded,
     'gym': Icons.fitness_center_rounded,
+    'card_bill': Icons.credit_card_rounded,
+    'emi': Icons.account_balance_rounded,
     'custom': Icons.subscriptions_rounded,
   };
 
@@ -221,18 +242,20 @@ class SubscriptionModel {
       defaultCycle: 'monthly',
     ),
     SubscriptionPreset(
-      key: 'sonyliv',
-      name: 'SonyLIV',
+      key: 'card_bill',
+      name: 'Credit Card Bill',
       colorHex: 0xFF7E57C2,
-      defaultAmount: 399,
+      defaultAmount: 5000,
       defaultCycle: 'monthly',
+      defaultKind: 'card_bill',
     ),
     SubscriptionPreset(
-      key: 'zee5',
-      name: 'ZEE5',
-      colorHex: 0xFF9B51E0,
-      defaultAmount: 299,
-      defaultCycle: 'quarterly',
+      key: 'emi',
+      name: 'Monthly EMI',
+      colorHex: 0xFF42A5F5,
+      defaultAmount: 3500,
+      defaultCycle: 'monthly',
+      defaultKind: 'emi',
     ),
     SubscriptionPreset(
       key: 'icloud',

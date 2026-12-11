@@ -6,13 +6,15 @@
 
 ## Key Features
 
-- **100% Offline & Local-First**: Powered by `sqflite` on-device storage with `PRAGMA foreign_keys = ON`.
+- **100% Offline & Local-First (SQLite WAL + Indexed)**: Powered by `sqflite` in `WAL` journal mode with B-tree indexes and SQL `SUM`/`GROUP BY` aggregations for smooth performance on low-end devices.
 - **First-Launch Profile & Opening Balance**: Enter your name and starting/opening balance on first launch (e.g., start mid-month on the 17th with your current balance without logging earlier transactions).
-- **Lending & Borrowing Tracker**: Free, offline ledger (`Lent (Given)` / `Borrowed (Taken)`), optional `Reflect in Total Balance` adjustment, due dates, search, and one-tap Settle/Reopen.
-- **OTTs & Subscriptions + Expiry Notifications**: Track Netflix, Prime Video, JioHotstar, Spotify, YouTube Premium, and custom subscriptions with monthly spend summary, one-tap renewal, and scheduled offline local push notifications (`flutter_local_notifications` + `timezone`) before and on expiry day.
-- **Bright & Colorful Material 3 Light Theme**: Clean `#F8F9FE` surface, Coral-Orange (`#FF6B6B`) to Purple (`#9B51E0`) gradients, Green (`#2ECC71`) for Income, Red (`#FF5252`) for Expense, `20px` rounded cards, and a floating pill bottom navigation bar.
+- **Multi-Account Wallets, Quick Templates & Trip Tags**: Separate balances for `Bank Account`, `Cash in Hand`, `Credit Card`, and custom wallets; 1-Tap Quick Log expense templates; and Trip/Event tags (`Goa Trip`, `Home Renovation`) for isolated event tracking.
+- **Monthly Category Budgets & Safe-to-Spend Today**: Set category limits with color-coded progress bars, automatic 80%/100% local alerts, and a daily Safe-to-Spend allowance calculator.
+- **Savings Goals & Lending Tracker**: Piggy-bank savings goals with contribution tracking, plus an offline Lending & Borrowing ledger (`Lent` / `Borrowed`) with due dates and one-tap Settle.
+- **OTTs, EMIs, Card Bills & Warranty Alerts**: Track recurring OTT subscriptions, monthly EMIs, credit card bill due dates, and product warranty expirations with offline 9:00 AM scheduled notifications (`flutter_local_notifications` + `timezone`).
+- **Receipt Photo Attachment & Monthly PDF Reports**: Attach receipt images locally (`file_picker`) and export bank-statement-style Monthly PDF Reports (`pdf` + `share_plus`), CSVs, and full JSON/SQLite backups.
+- **Security & Gradient Themes**: 4-digit SHA-256 PIN Lock with optional Fingerprint / Face ID (`local_auth`), plus 4 bright gradient theme presets.
 - **Indian Rupee (`en_IN`) Formatting**: Native Indian numbering (`₹1,25,000`) via `intl`.
-- **Backup, Export & Portability**: Export CSV for Excel/Google Sheets, create portable JSON or raw SQLite `.db` backups via `share_plus`, and restore backups on a new device via `file_picker`.
 
 ---
 

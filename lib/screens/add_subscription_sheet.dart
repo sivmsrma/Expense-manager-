@@ -57,6 +57,7 @@ class _AddSubscriptionSheetState extends State<AddSubscriptionSheet> {
   late final TextEditingController _noteController;
 
   late String _serviceKey;
+  late String _entryKind;
   late int _colorHex;
   late String _billingCycle;
   late DateTime _startDate;
@@ -77,6 +78,7 @@ class _AddSubscriptionSheetState extends State<AddSubscriptionSheet> {
     final firstPreset = SubscriptionModel.presets.first;
 
     _serviceKey = existing?.serviceKey ?? firstPreset.key;
+    _entryKind = existing?.entryKind ?? firstPreset.defaultKind;
     _colorHex = existing?.colorHex ?? firstPreset.colorHex;
     _billingCycle = existing?.billingCycle ?? firstPreset.defaultCycle;
     _startDate = existing?.startDate ?? DateTime.now();
@@ -132,6 +134,7 @@ class _AddSubscriptionSheetState extends State<AddSubscriptionSheet> {
   void _applyPreset(SubscriptionPreset preset) {
     setState(() {
       _serviceKey = preset.key;
+      _entryKind = preset.defaultKind;
       _colorHex = preset.colorHex;
       if (!_isEditing) {
         _nameController.text =
@@ -194,6 +197,7 @@ class _AddSubscriptionSheetState extends State<AddSubscriptionSheet> {
         id: widget.existingSubscription?.id,
         name: name,
         serviceKey: _serviceKey,
+        entryKind: _entryKind,
         colorHex: _colorHex,
         amount: amount,
         billingCycle: _billingCycle,

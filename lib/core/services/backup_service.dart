@@ -12,6 +12,10 @@ import 'package:share_plus/share_plus.dart';
 import '../../models/category_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/user_profile.dart';
+import '../db/daos/category_dao.dart';
+import '../db/daos/subscription_dao.dart';
+import '../db/daos/transaction_dao.dart';
+import '../db/daos/udhar_dao.dart';
 import '../db/database_helper.dart';
 import 'notification_service.dart';
 import 'profile_service.dart';
@@ -60,12 +64,11 @@ class BackupService {
   static final DateFormat _fileStamp = DateFormat('yyyyMMdd_HHmmss');
 
   static Future<StorageInfo> getStorageInfo() async {
-    final dbHelper = DatabaseHelper.instance;
-    final categories = await dbHelper.getCategories();
-    final transactions = await dbHelper.getTransactions();
-    final udharEntries = await dbHelper.getUdharEntries();
-    final subscriptions = await dbHelper.getSubscriptions();
-    final dbPath = await dbHelper.getDatabaseFilePath();
+    final categories = await CategoryDao().getCategories();
+    final transactions = await TransactionDao().getAll();
+    final udharEntries = await UdharDao().getAll();
+    final subscriptions = await SubscriptionDao().getAll();
+    final dbPath = await DatabaseHelper.instance.getDatabaseFilePath();
     final dbFile = File(dbPath);
     final bytes = await dbFile.exists() ? await dbFile.length() : 0;
 
@@ -190,11 +193,14 @@ class BackupService {
       await dbHelper.closeDatabase();
       final dbFile = File(dbPath);
       await dbFile.writeAsBytes(bytes, flush: true);
-      final cats = await dbHelper.getCategories();
-      final txns = await dbHelper.getTransactions();
-      final udhars = await dbHelper.getUdharEntries();
-      final subs = await dbHelper.getSubscriptions();
-      await NotificationService.instance.rescheduleAll(subs);
+      final cats = await CategoryDao().getCategories();
+      final txns = await TransactionDao().getAll();
+      final udhars = await UdharDao().getAll();
+      final subs = await SubscriptionDao().getAll();
+      await NotificationService.instance.rescheduleAll(
+        subs,
+        transactions: txns,
+      );
       return RestoreSummary(
         format: 'SQLite Database',
         categoriesCount: cats.length,
@@ -219,8 +225,12 @@ class BackupService {
         UserProfile.fromJson(Map<String, dynamic>.from(rawProfile)),
       );
     }
-    final subs = await DatabaseHelper.instance.getSubscriptions();
-    await NotificationService.instance.rescheduleAll(subs);
+    final subs = await SubscriptionDao().getAll();
+    final txns = await TransactionDao().getAll();
+    await NotificationService.instance.rescheduleAll(
+      subs,
+      transactions: txns,
+    );
 
     return RestoreSummary(
       format: 'JSON Backup',

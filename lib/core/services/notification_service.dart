@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../models/subscription_model.dart';
+import '../../models/transaction_model.dart';
 import '../utils/formatters.dart';
 
 class NotificationService {
@@ -18,9 +19,9 @@ class NotificationService {
   bool _initialized = false;
 
   static const String _channelId = 'finzy_subscription_reminders';
-  static const String _channelName = 'Subscription Expiry Reminders';
+  static const String _channelName = 'Finzy Financial Alerts';
   static const String _channelDescription =
-      'Offline alerts before your OTT and recurring subscriptions expire.';
+      'Offline alerts for subscriptions, EMIs, card bills, budgets, and warranties.';
 
   bool get _isMobileSupported =>
       !kIsWeb &&
@@ -53,7 +54,7 @@ class NotificationService {
       );
       _initialized = true;
     } catch (_) {
-      // Safe no-op in headless/test environments without platform channels
+      // Safe no-op in headless/test environments
     }
   }
 
@@ -141,7 +142,6 @@ class NotificationService {
     final scheduleMode = await _androidScheduleMode();
     final details = _notificationDetails();
 
-    // 1. Advance reminder (e.g. 3 days before expiry at 9:00 AM)
     if (sub.remindDaysBefore > 0) {
       final targetDate = sub.expiryDate.subtract(
         Duration(days: sub.remindDaysBefore),
@@ -158,7 +158,8 @@ class NotificationService {
         final daysWord = sub.remindDaysBefore == 1 ? 'day' : 'days';
         await _plugin.zonedSchedule(
           id: subId * 10 + 1,
-          title: '${sub.name} expires in ${sub.remindDaysBefore} $daysWord',
+          title:
+              '${sub.name} (${sub.entryKindLabel}) due in ${sub.remindDaysBefore} $daysWord',
           body:
               '${CurrencyFormatter.format(sub.amount)} • ${sub.billingCycleLabel} via ${sub.paymentMode}',
           scheduledDate: advanceAt,
@@ -169,7 +170,6 @@ class NotificationService {
       }
     }
 
-    // 2. Expiry day morning reminder (at 9:00 AM)
     final expiryAt = tz.TZDateTime(
       tz.local,
       sub.expiryDate.year,
@@ -181,9 +181,9 @@ class NotificationService {
     if (expiryAt.isAfter(now)) {
       await _plugin.zonedSchedule(
         id: subId * 10 + 2,
-        title: '${sub.name} expires today',
+        title: '${sub.name} (${sub.entryKindLabel}) is due today',
         body:
-            '${CurrencyFormatter.format(sub.amount)} due today — review or mark renewed in Finzy.',
+            '${CurrencyFormatter.format(sub.amount)} due today — review or mark paid in Finzy.',
         scheduledDate: expiryAt,
         notificationDetails: details,
         androidScheduleMode: scheduleMode,
@@ -192,13 +192,112 @@ class NotificationService {
     }
   }
 
-  Future<void> rescheduleAll(List<SubscriptionModel> subscriptions) async {
+  Future<void> syncWarrantyReminder(TransactionModel txn) async {
+    if (!_isMobileSupported || txn.id == null) return;
+    await init();
+    if (!_initialized) return;
+
+    final baseId = 500000 + txn.id! * 10;
+    await _plugin.cancel(id: baseId + 1);
+    await _plugin.cancel(id: baseId + 2);
+
+    final expiry = txn.warrantyExpiry;
+    if (expiry == null) return;
+
+    final now = tz.TZDateTime.now(tz.local);
+    final scheduleMode = await _androidScheduleMode();
+    final details = _notificationDetails();
+    final itemName = txn.merchantName ?? txn.note ?? 'Product';
+
+    final sevenDaysBefore = expiry.subtract(const Duration(days: 7));
+    final warnAt = tz.TZDateTime(
+      tz.local,
+      sevenDaysBefore.year,
+      sevenDaysBefore.month,
+      sevenDaysBefore.day,
+      9,
+      0,
+    );
+    if (warnAt.isAfter(now)) {
+      await _plugin.zonedSchedule(
+        id: baseId + 1,
+        title: '$itemName warranty expires in 7 days',
+        body: 'Check your saved receipt in Finzy before warranty ends.',
+        scheduledDate: warnAt,
+        notificationDetails: details,
+        androidScheduleMode: scheduleMode,
+        payload: 'warranty:${txn.id}',
+      );
+    }
+
+    final expiryAt = tz.TZDateTime(
+      tz.local,
+      expiry.year,
+      expiry.month,
+      expiry.day,
+      9,
+      0,
+    );
+    if (expiryAt.isAfter(now)) {
+      await _plugin.zonedSchedule(
+        id: baseId + 2,
+        title: '$itemName warranty expires today',
+        body: 'Warranty period ends today. View receipt in Finzy if needed.',
+        scheduledDate: expiryAt,
+        notificationDetails: details,
+        androidScheduleMode: scheduleMode,
+        payload: 'warranty:${txn.id}',
+      );
+    }
+  }
+
+  Future<void> cancelWarrantyReminder(int txnId) async {
+    if (!_isMobileSupported) return;
+    await init();
+    if (!_initialized) return;
+    final baseId = 500000 + txnId * 10;
+    await _plugin.cancel(id: baseId + 1);
+    await _plugin.cancel(id: baseId + 2);
+  }
+
+  Future<void> showBudgetAlert({
+    required int categoryId,
+    required String categoryName,
+    required int percentUsed,
+    required double spent,
+    required double limit,
+  }) async {
+    if (!_isMobileSupported) return;
+    await init();
+    if (!_initialized) return;
+
+    await _plugin.show(
+      id: 700000 + categoryId,
+      title: percentUsed >= 100
+          ? '$categoryName budget exceeded ($percentUsed%)'
+          : '$categoryName budget at $percentUsed%',
+      body:
+          'Spent ${CurrencyFormatter.format(spent)} of ${CurrencyFormatter.format(limit)} this month.',
+      notificationDetails: _notificationDetails(),
+      payload: 'budget:$categoryId',
+    );
+  }
+
+  Future<void> rescheduleAll(
+    List<SubscriptionModel> subscriptions, {
+    List<TransactionModel> transactions = const [],
+  }) async {
     if (!_isMobileSupported) return;
     await init();
     if (!_initialized) return;
 
     for (final sub in subscriptions) {
       await syncSubscriptionReminders(sub);
+    }
+    for (final txn in transactions) {
+      if (txn.warrantyExpiry != null) {
+        await syncWarrantyReminder(txn);
+      }
     }
   }
 
@@ -211,7 +310,7 @@ class NotificationService {
       id: 999999,
       title: 'Finzy Reminders Active',
       body:
-          'Offline notifications are enabled for your OTT and subscription renewals.',
+          'Offline alerts are enabled for OTTs, EMIs, card bills, budgets & warranties.',
       notificationDetails: _notificationDetails(),
       payload: 'test',
     );

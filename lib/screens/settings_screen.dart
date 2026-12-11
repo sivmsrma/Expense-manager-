@@ -3,11 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/services/backup_service.dart';
 import '../core/services/notification_service.dart';
+import '../core/services/pdf_report_service.dart';
+import '../core/services/pin_lock_service.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../state/finzy_store.dart';
+import 'budgets_screen.dart';
 import 'category_manager_screen.dart';
+import 'goals_screen.dart';
 import 'subscriptions_screen.dart';
+import 'wallets_tags_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -51,6 +56,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _exportMonthlyPdf(FinzyStore store) async {
+    final origin = _shareOriginRect();
+    setState(() => _isBusy = true);
+    try {
+      await PdfReportService.generateAndShareMonthlyReport(
+        userName: store.userName,
+        month: DateTime.now(),
+        transactions: store.transactions,
+        categoryMap: store.categoryById,
+        sharePositionOrigin: origin,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('PDF report failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
   Future<void> _showBackupFormatSheet(FinzyStore store) async {
     final origin = _shareOriginRect();
     final choice = await showModalBottomSheet<String>(
@@ -87,7 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 title: const Text('JSON Backup (.json)'),
                 subtitle: const Text(
-                  'Includes profile, categories, transactions, lending & subscriptions',
+                  'Includes profile, wallets, budgets, goals, transactions, lending & subscriptions',
                 ),
                 onTap: () => Navigator.of(ctx).pop('json'),
               ),
@@ -146,9 +173,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.primaryPurple,
-            ),
             child: const Text('Restore'),
           ),
         ],
@@ -165,7 +189,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Restored ${summary.format}: ${summary.categoriesCount ?? 0} categories, ${summary.transactionsCount ?? 0} transactions, ${summary.udharCount ?? 0} lending, ${summary.subscriptionsCount ?? 0} subscriptions.',
+              'Restored ${summary.format}: ${summary.categoriesCount ?? 0} categories, ${summary.transactionsCount ?? 0} transactions.',
             ),
           ),
         );
@@ -198,11 +222,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               const Text(
                 'Default Payment Mode',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.textDark,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
               ...modes.map(
@@ -222,9 +242,162 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+    if (chosen != null) await store.setDefaultPaymentMode(chosen);
+  }
+
+  Future<void> _pickGradientTheme(FinzyStore store) async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppTheme.cardWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Gradient Theme',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              ...AppTheme.presets.map(
+                (preset) => ListTile(
+                  leading: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      gradient: preset.gradient,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  title: Text(preset.name),
+                  trailing: store.profileStore.themeKey == preset.key
+                      ? Icon(
+                          Icons.check_circle_rounded,
+                          color: preset.secondary,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(ctx).pop(preset.key),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
     if (chosen != null) {
-      await store.setDefaultPaymentMode(chosen);
+      await store.updateProfile(themeKey: chosen);
     }
+  }
+
+  Future<void> _configureAppLock(FinzyStore store) async {
+    final profileStore = store.profileStore;
+    final bioAvailable = await PinLockService.isBiometricAvailable();
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.cardWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Security & App Lock',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                leading: const Icon(Icons.pin_outlined),
+                title: Text(
+                  profileStore.hasPinLock ? 'Change 4-Digit PIN' : 'Set 4-Digit PIN',
+                ),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await _promptSetPin(profileStore);
+                },
+              ),
+              if (bioAvailable)
+                SwitchListTile(
+                  secondary: const Icon(Icons.fingerprint_rounded),
+                  title: const Text('Fingerprint / Face ID'),
+                  value: profileStore.biometricEnabled,
+                  onChanged: (val) async {
+                    await profileStore.setBiometricEnabled(val);
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                  },
+                ),
+              if (profileStore.isAppLockEnabled)
+                ListTile(
+                  leading: const Icon(
+                    Icons.lock_open_rounded,
+                    color: AppTheme.expenseRed,
+                  ),
+                  title: const Text(
+                    'Disable App Lock',
+                    style: TextStyle(color: AppTheme.expenseRed),
+                  ),
+                  onTap: () async {
+                    await profileStore.disableAppLock();
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _promptSetPin(ProfileStore profileStore) async {
+    final controller = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Set 4-Digit PIN'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          maxLength: 4,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(
+            labelText: '4-digit PIN',
+            counterText: '',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save PIN'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true && controller.text.length == 4) {
+      await profileStore.setPinLock(controller.text);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('4-digit App Lock PIN enabled.')),
+        );
+      }
+    }
+    controller.dispose();
   }
 
   Future<void> _editProfileAndOpeningBalance(FinzyStore store) async {
@@ -245,10 +418,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextField(
               controller: nameController,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Display Name',
-                hintText: 'Enter your name',
-              ),
+              decoration: const InputDecoration(labelText: 'Display Name'),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -261,7 +431,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               decoration: const InputDecoration(
                 labelText: 'Opening Balance (₹)',
-                hintText: '0',
               ),
             ),
           ],
@@ -273,9 +442,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.primaryPurple,
-            ),
             child: const Text('Save'),
           ),
         ],
@@ -306,13 +472,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Local Storage & Privacy'),
         content: Text(
-          '• Storage Engine: On-device SQLite\n'
+          '• Storage Engine: On-device SQLite (WAL)\n'
           '• Categories: ${info.categoryCount}\n'
           '• Transactions: ${info.transactionCount}\n'
           '• Lending Entries: ${info.udharCount}\n'
-          '• Subscriptions: ${info.subscriptionCount}\n'
+          '• Subscriptions / Bills: ${info.subscriptionCount}\n'
           '• Database Size: ${info.formattedSize}\n\n'
-          'Finzy is 100% offline. No data ever leaves your phone unless you explicitly export or share a backup.',
+          'Finzy is 100% offline. No data ever leaves your device unless you export a backup.',
         ),
         actions: [
           TextButton(
@@ -327,6 +493,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final store = FinzyScope.of(context);
+    final profile = store.profileStore;
 
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
@@ -339,11 +506,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => _editProfileAndOpeningBalance(store),
               child: CircleAvatar(
                 radius: 18,
-                backgroundColor: AppTheme.primaryPurple.withValues(alpha: 0.16),
+                backgroundColor:
+                    profile.themePreset.secondary.withValues(alpha: 0.16),
                 child: Text(
                   store.userName[0].toUpperCase(),
-                  style: const TextStyle(
-                    color: AppTheme.primaryPurple,
+                  style: TextStyle(
+                    color: profile.themePreset.secondary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -358,9 +526,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               children: [
-                // Card 1: Profile & Preferences
                 _SettingsSectionCard(
-                  title: 'Profile & Preferences',
+                  title: 'Profile & Planning',
                   children: [
                     _SettingsRow(
                       icon: Icons.person_outline_rounded,
@@ -375,47 +542,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.grid_view_rounded,
                       iconColor: AppTheme.primaryPurple,
                       title: 'Manage Categories',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CategoryManagerScreen(),
-                          ),
-                        );
-                      },
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const CategoryManagerScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, indent: 60),
+                    _SettingsRow(
+                      icon: Icons.account_balance_wallet_outlined,
+                      iconColor: const Color(0xFF42A5F5),
+                      title: 'Wallets, Templates & Tags',
+                      trailingText: '${store.accounts.length} wallets',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const WalletsTagsScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, indent: 60),
+                    _SettingsRow(
+                      icon: Icons.pie_chart_outline_rounded,
+                      iconColor: AppTheme.primaryPurple,
+                      title: 'Monthly Budgets',
+                      trailingText: '${store.budgets.length} active',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const BudgetsScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, indent: 60),
+                    _SettingsRow(
+                      icon: Icons.savings_outlined,
+                      iconColor: AppTheme.incomeGreen,
+                      title: 'Savings Goals',
+                      trailingText: '${store.goals.length} goals',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const GoalsScreen(),
+                        ),
+                      ),
                     ),
                     const Divider(height: 1, indent: 60),
                     _SettingsRow(
                       icon: Icons.subscriptions_rounded,
                       iconColor: AppTheme.primaryCoral,
-                      title: 'OTTs & Subscriptions',
+                      title: 'OTTs, EMIs & Card Bills',
                       trailingText: '${store.subscriptions.length} saved',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const SubscriptionsScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, indent: 60),
-                    _SettingsRow(
-                      icon: Icons.notifications_active_outlined,
-                      iconColor: const Color(0xFFF59E0B),
-                      title: 'Test Expiry Notification',
-                      onTap: () async {
-                        final granted = await NotificationService.instance
-                            .sendTestNotification();
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              granted
-                                  ? 'Test notification sent!'
-                                  : 'Triggered test alert. Verify notification permission in Settings if not visible.',
-                            ),
-                          ),
-                        );
-                      },
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SubscriptionsScreen(),
+                        ),
+                      ),
                     ),
                     const Divider(height: 1, indent: 60),
                     _SettingsRow(
@@ -425,30 +604,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       trailingText: store.defaultPaymentMode,
                       onTap: () => _pickDefaultPaymentMode(store),
                     ),
-                    const Divider(height: 1, indent: 60),
-                    _SettingsRow(
-                      icon: Icons.currency_rupee_rounded,
-                      iconColor: AppTheme.incomeGreen,
-                      title: 'Currency',
-                      trailingText: 'Indian Rupee (₹ INR)',
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Currency is configured to ₹ INR (en_IN).',
-                            ),
-                          ),
-                        );
-                      },
-                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
 
-                // Card 2: Data & Backup
                 _SettingsSectionCard(
-                  title: 'Data & Backup',
+                  title: 'Data, Reports & Backup',
                   children: [
+                    _SettingsRow(
+                      icon: Icons.picture_as_pdf_outlined,
+                      iconColor: AppTheme.expenseRed,
+                      title: 'Export Monthly PDF Report',
+                      onTap: _isBusy ? null : () => _exportMonthlyPdf(store),
+                    ),
+                    const Divider(height: 1, indent: 60),
                     _SettingsRow(
                       icon: Icons.table_chart_rounded,
                       iconColor: const Color(0xFF26A69A),
@@ -460,8 +629,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.backup_rounded,
                       iconColor: const Color(0xFF42A5F5),
                       title: 'Local Backup (JSON / DB)',
-                      onTap:
-                          _isBusy ? null : () => _showBackupFormatSheet(store),
+                      onTap: _isBusy
+                          ? null
+                          : () => _showBackupFormatSheet(store),
                     ),
                     const Divider(height: 1, indent: 60),
                     _SettingsRow(
@@ -474,19 +644,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 14),
 
-                // Card 3: App Info & Appearance
                 _SettingsSectionCard(
-                  title: 'App Info & Appearance',
+                  title: 'Security, Theme & App Info',
                   children: [
                     _SettingsRow(
-                      icon: Icons.palette_rounded,
+                      icon: Icons.lock_outline_rounded,
                       iconColor: AppTheme.primaryPurple,
-                      title: 'App Theme',
-                      trailingText: 'Light Mode',
-                      onTap: () {
+                      title: 'App Lock (PIN / Biometrics)',
+                      trailingText: profile.isAppLockEnabled ? 'On' : 'Off',
+                      onTap: () => _configureAppLock(store),
+                    ),
+                    const Divider(height: 1, indent: 60),
+                    _SettingsRow(
+                      icon: Icons.palette_rounded,
+                      iconColor: profile.themePreset.primary,
+                      title: 'Gradient Theme',
+                      trailingText: profile.themePreset.name,
+                      onTap: () => _pickGradientTheme(store),
+                    ),
+                    const Divider(height: 1, indent: 60),
+                    _SettingsRow(
+                      icon: Icons.notifications_active_outlined,
+                      iconColor: AppTheme.warningAmber,
+                      title: 'Test Notification Alert',
+                      onTap: () async {
+                        final granted = await NotificationService.instance
+                            .sendTestNotification();
+                        if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Finzy uses Bright Light Mode.'),
+                          SnackBar(
+                            content: Text(
+                              granted
+                                  ? 'Test notification sent!'
+                                  : 'Triggered test alert. Check device notification settings if hidden.',
+                            ),
                           ),
                         );
                       },
@@ -498,21 +689,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       title: 'Storage & Privacy',
                       trailingText: '${store.transactions.length} txns',
                       onTap: _showStorageDialog,
-                    ),
-                    const Divider(height: 1, indent: 60),
-                    _SettingsRow(
-                      icon: Icons.favorite_rounded,
-                      iconColor: const Color(0xFFEC407A),
-                      title: 'About & Support',
-                      onTap: () {
-                        showAboutDialog(
-                          context: context,
-                          applicationName: 'Finzy',
-                          applicationVersion: '1.0.0',
-                          applicationLegalese:
-                              '100% Offline Local-First Expense Manager',
-                        );
-                      },
                     ),
                   ],
                 ),
@@ -624,7 +800,10 @@ class _SettingsRow extends StatelessWidget {
                 trailingText!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.textMuted,
+                ),
               ),
             ),
             const SizedBox(width: 4),

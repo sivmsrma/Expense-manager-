@@ -4,9 +4,17 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/transaction_model.dart';
 import '../state/finzy_store.dart';
+import '../widgets/summary_pill_card.dart';
 import '../widgets/transaction_tile.dart';
 import 'add_transaction_sheet.dart';
+import 'budgets_screen.dart';
+import 'goals_screen.dart';
+import 'home_widgets/home_alerts_banner.dart';
+import 'home_widgets/home_balance_card.dart';
+import 'home_widgets/home_quick_templates.dart';
+import 'home_widgets/home_wallets_strip.dart';
 import 'subscriptions_screen.dart';
+import 'wallets_tags_screen.dart';
 
 enum HomeQuickFilter { all, today, week, month, custom }
 
@@ -105,10 +113,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _pushScreen(Widget screen) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => screen),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = FinzyScope.of(context);
-    final filtered = _applyFilter(store.transactions);
+    final finance = store.financeStore;
+    final profile = store.profileStore;
+    final filtered = _applyFilter(finance.transactions);
 
     double totalIncome = 0;
     double totalExpense = 0;
@@ -125,21 +141,16 @@ class _HomeScreenState extends State<HomeScreen> {
         ? store.computeAllTimeBalance()
         : (totalIncome - totalExpense);
     final recentTxns = filtered.take(10).toList();
-    final categoryMap = store.categoryById;
-    final hasUdhar =
-        store.pendingUdharToReceive > 0 || store.pendingUdharToPay > 0;
-    final expiringSubs = store.expiringSoonSubscriptions;
-    final hasSubs = store.subscriptions.isNotEmpty;
+    final categoryMap = finance.categoryById;
 
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: store.loadAll,
-        color: AppTheme.primaryPurple,
+        color: profile.themePreset.secondary,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 120),
           children: [
-            // Header: Hello, <Name> + Month/Year + Settings + Avatar
             Row(
               children: [
                 Expanded(
@@ -147,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Hello, ${store.userName}',
+                        'Hello, ${profile.userName}',
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
@@ -178,216 +189,40 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 2),
                 GestureDetector(
                   onTap: widget.onOpenSettingsPressed,
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryPurple.withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        store.userName[0].toUpperCase(),
-                        style: const TextStyle(
-                          color: AppTheme.primaryPurple,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 17,
-                        ),
+                  child: CircleAvatar(
+                    radius: 20,
+                    backgroundColor:
+                        profile.themePreset.secondary.withValues(alpha: 0.16),
+                    child: Text(
+                      profile.userName[0].toUpperCase(),
+                      style: TextStyle(
+                        color: profile.themePreset.secondary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 17,
                       ),
                     ),
                   ),
                 ),
               ],
             ),
-            // Subscriptions & OTTs Quick Banner
-            const SizedBox(height: 12),
-            GestureDetector(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SubscriptionsScreen(),
-                  ),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
-                ),
-                decoration: BoxDecoration(
-                  color: expiringSubs.isNotEmpty
-                      ? const Color(0xFFFFF8EC)
-                      : AppTheme.cardWhite,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: AppTheme.softCardShadow,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: (expiringSubs.isNotEmpty
-                                ? const Color(0xFFF59E0B)
-                                : AppTheme.primaryCoral)
-                            .withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        expiringSubs.isNotEmpty
-                            ? Icons.notifications_active_rounded
-                            : Icons.subscriptions_rounded,
-                        color: expiringSubs.isNotEmpty
-                            ? const Color(0xFFD97706)
-                            : AppTheme.primaryCoral,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        expiringSubs.isNotEmpty
-                            ? '${expiringSubs.length} subscription${expiringSubs.length == 1 ? '' : 's'} expiring soon • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
-                            : (hasSubs
-                                ? 'Subscriptions • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
-                                : 'OTTs & Subscriptions • Track renewals & alerts'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textDark,
-                        ),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppTheme.textMuted,
-                      size: 20,
-                    ),
-                  ],
-                ),
-              ),
-            ),
             const SizedBox(height: 16),
 
-            // Total Balance Gradient Card
-            Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                gradient: AppTheme.primaryGradient,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.primaryPurple.withValues(alpha: 0.28),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    right: -24,
-                    top: -28,
-                    child: Container(
-                      width: 130,
-                      height: 130,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.12),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 34,
-                    bottom: -44,
-                    child: Container(
-                      width: 110,
-                      height: 110,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.1),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              isAllFilter ? 'Total Balance' : 'Period Net',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.92),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            if (isAllFilter && store.openingBalance > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  'Opening: ${CurrencyFormatter.format(store.openingBalance)}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                CurrencyFormatter.format(displayBalance),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 34,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Icon(
-                              displayBalance >= 0
-                                  ? Icons.trending_up_rounded
-                                  : Icons.trending_down_rounded,
-                              color: Colors.white.withValues(alpha: 0.9),
-                              size: 28,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            HomeBalanceCard(
+              themePreset: profile.themePreset,
+              title: isAllFilter ? 'Total Balance' : 'Period Net',
+              amount: displayBalance,
+              openingBalance: profile.openingBalance,
+              showOpeningChip: isAllFilter,
+              safeToSpendToday: finance.safeToSpendToday,
             ),
             const SizedBox(height: 14),
 
-            // Income (Pastel Green) & Expense (Pastel Red) Summary Pills
             Row(
               children: [
                 Expanded(
-                  child: _PastelSummaryCard(
+                  child: SummaryPillCard(
                     label: 'Income:',
-                    amount: totalIncome,
+                    value: CurrencyFormatter.format(totalIncome),
                     bgColor: const Color(0xFFE8F8F0),
                     accentColor: AppTheme.incomeGreen,
                     icon: Icons.arrow_upward_rounded,
@@ -395,9 +230,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _PastelSummaryCard(
+                  child: SummaryPillCard(
                     label: 'Expense:',
-                    amount: totalExpense,
+                    value: CurrencyFormatter.format(totalExpense),
                     bgColor: const Color(0xFFFDECEC),
                     accentColor: AppTheme.expenseRed,
                     icon: Icons.arrow_downward_rounded,
@@ -406,132 +241,34 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
 
-            // Udhar Quick Summary Strip (if any pending Udhar)
-            if (hasUdhar) ...[
-              const SizedBox(height: 12),
-              GestureDetector(
-                onTap: widget.onOpenUdharPressed,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardWhite,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: AppTheme.softCardShadow,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryPurple.withValues(alpha: 0.14),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.handshake_rounded,
-                          color: AppTheme.primaryPurple,
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Lending • Receive ${CurrencyFormatter.format(store.pendingUdharToReceive)} • Pay ${CurrencyFormatter.format(store.pendingUdharToPay)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.textDark,
-                          ),
-                        ),
-                      ),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: AppTheme.textMuted,
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ),
+            if (finance.accounts.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              HomeWalletsStrip(
+                finance: finance,
+                onManageWallets: () =>
+                    _pushScreen(const WalletsTagsScreen(initialTab: 0)),
               ),
             ],
-            // Subscriptions & OTTs Quick Banner
-            const SizedBox(height: 12),
-            GestureDetector(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SubscriptionsScreen(),
-                  ),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
-                ),
-                decoration: BoxDecoration(
-                  color: expiringSubs.isNotEmpty
-                      ? const Color(0xFFFFF8EC)
-                      : AppTheme.cardWhite,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: AppTheme.softCardShadow,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: (expiringSubs.isNotEmpty
-                                ? const Color(0xFFF59E0B)
-                                : AppTheme.primaryCoral)
-                            .withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        expiringSubs.isNotEmpty
-                            ? Icons.notifications_active_rounded
-                            : Icons.subscriptions_rounded,
-                        color: expiringSubs.isNotEmpty
-                            ? const Color(0xFFD97706)
-                            : AppTheme.primaryCoral,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        expiringSubs.isNotEmpty
-                            ? '${expiringSubs.length} subscription${expiringSubs.length == 1 ? '' : 's'} expiring soon • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
-                            : (hasSubs
-                                ? 'Subscriptions • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
-                                : 'OTTs & Subscriptions • Track renewals & alerts'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textDark,
-                        ),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppTheme.textMuted,
-                      size: 20,
-                    ),
-                  ],
-                ),
+
+            if (finance.templates.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              HomeQuickTemplates(
+                finance: finance,
+                onManageTemplates: () =>
+                    _pushScreen(const WalletsTagsScreen(initialTab: 1)),
               ),
+            ],
+
+            HomeAlertsBanner(
+              store: store,
+              onOpenLending: widget.onOpenUdharPressed,
+              onOpenSubscriptions: () =>
+                  _pushScreen(const SubscriptionsScreen()),
+              onOpenBudgets: () => _pushScreen(const BudgetsScreen()),
+              onOpenGoals: () => _pushScreen(const GoalsScreen()),
             ),
             const SizedBox(height: 16),
 
-            // Quick Filter Pills: All, Today, Week, Month, Custom
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -561,9 +298,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           _filterLabel(filter),
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.w500,
+                            fontWeight:
+                                isSelected ? FontWeight.bold : FontWeight.w500,
                             color: isSelected
                                 ? AppTheme.textDark
                                 : AppTheme.textMuted,
@@ -577,7 +313,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 18),
 
-            // Recent Transactions Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -596,10 +331,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: const Text(
+                  child: Text(
                     'See All',
                     style: TextStyle(
-                      color: AppTheme.primaryPurple,
+                      color: profile.themePreset.secondary,
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
                     ),
@@ -631,13 +366,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       width: 60,
                       height: 60,
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryPurple.withValues(alpha: 0.1),
+                        color: profile.themePreset.secondary
+                            .withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.receipt_long_rounded,
                         size: 30,
-                        color: AppTheme.primaryPurple,
+                        color: profile.themePreset.secondary,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -694,73 +430,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _PastelSummaryCard extends StatelessWidget {
-  final String label;
-  final double amount;
-  final Color bgColor;
-  final Color accentColor;
-  final IconData icon;
-
-  const _PastelSummaryCard({
-    required this.label,
-    required this.amount,
-    required this.bgColor,
-    required this.accentColor,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: accentColor,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: Colors.white, size: 18),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textDark,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  CurrencyFormatter.format(amount),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textDark,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

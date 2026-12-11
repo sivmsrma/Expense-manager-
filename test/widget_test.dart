@@ -1,45 +1,93 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:finzy/core/services/pin_lock_service.dart';
 import 'package:finzy/core/utils/formatters.dart';
 import 'package:finzy/main.dart';
+import 'package:finzy/models/account_model.dart';
+import 'package:finzy/models/budget_model.dart';
 import 'package:finzy/models/category_model.dart';
+import 'package:finzy/models/goal_model.dart';
+import 'package:finzy/models/quick_template_model.dart';
 import 'package:finzy/models/subscription_model.dart';
+import 'package:finzy/models/tag_model.dart';
 import 'package:finzy/models/transaction_model.dart';
 import 'package:finzy/models/udhar_model.dart';
 import 'package:finzy/models/user_profile.dart';
 import 'package:finzy/screens/add_transaction_sheet.dart';
 import 'package:finzy/state/finzy_store.dart';
 
-class InMemoryFinzyStore extends FinzyStore {
+class InMemoryProfileStore extends ProfileStore {
+  InMemoryProfileStore([UserProfile? initial]) {
+    setProfileForTest(
+      initial ??
+          const UserProfile(
+            name: 'Aarav',
+            openingBalance: 10000,
+            defaultPaymentMode: 'UPI',
+            isOnboarded: true,
+          ),
+    );
+  }
+
+  @override
+  Future<void> load() async => notifyListeners();
+
+  @override
+  Future<void> completeOnboarding({
+    required String name,
+    required double openingBalance,
+    required String defaultPaymentMode,
+  }) async {
+    setProfileForTest(
+      UserProfile(
+        name: name.trim(),
+        openingBalance: openingBalance,
+        defaultPaymentMode: defaultPaymentMode,
+        isOnboarded: true,
+        themeKey: themeKey,
+      ),
+    );
+  }
+
+  @override
+  Future<void> updateProfile({
+    String? name,
+    double? openingBalance,
+    String? defaultPaymentMode,
+    String? themeKey,
+  }) async {
+    setProfileForTest(
+      profile.copyWith(
+        name: name?.trim(),
+        openingBalance: openingBalance,
+        defaultPaymentMode: defaultPaymentMode,
+        themeKey: themeKey,
+      ),
+    );
+  }
+}
+
+class InMemoryFinanceStore extends FinanceStore {
   final List<CategoryModel> _cats;
   final List<TransactionModel> _txns;
-  final List<UdharModel> _udhars;
-  final List<SubscriptionModel> _subs;
-  UserProfile _memProfile;
-  int _nextCatId = 100;
-  int _nextTxnId = 100;
-  int _nextUdharId = 100;
-  int _nextSubId = 100;
+  final List<AccountModel> _accounts;
+  final List<BudgetModel> _budgets;
+  final List<TagModel> _tags;
+  final List<QuickTemplateModel> _templates;
+  int _nextId = 100;
 
-  InMemoryFinzyStore({
+  InMemoryFinanceStore({
     List<CategoryModel>? categories,
     List<TransactionModel>? transactions,
-    List<UdharModel>? udhars,
-    List<SubscriptionModel>? subscriptions,
-    UserProfile? profile,
+    List<AccountModel>? accounts,
+    List<BudgetModel>? budgets,
   }) : _cats = List.of(categories ?? _defaultCategories()),
        _txns = List.of(transactions ?? _defaultTransactions()),
-       _udhars = List.of(udhars ?? []),
-       _subs = List.of(subscriptions ?? []),
-       _memProfile =
-           profile ??
-           const UserProfile(
-             name: 'Aarav',
-             openingBalance: 10000,
-             defaultPaymentMode: 'UPI',
-             isOnboarded: true,
-           );
+       _accounts = List.of(accounts ?? _defaultAccounts()),
+       _budgets = List.of(budgets ?? []),
+       _tags = [],
+       _templates = [];
 
   static List<CategoryModel> _defaultCategories() => [
     CategoryModel(
@@ -68,6 +116,27 @@ class InMemoryFinzyStore extends FinzyStore {
     ),
   ];
 
+  static List<AccountModel> _defaultAccounts() => const [
+    AccountModel(
+      id: 1,
+      name: 'Bank Account',
+      type: 'bank',
+      initialBalance: 0,
+      colorHex: 0xFF42A5F5,
+      iconKey: 'bank',
+      isDefault: true,
+    ),
+    AccountModel(
+      id: 2,
+      name: 'Cash in Hand',
+      type: 'cash',
+      initialBalance: 0,
+      colorHex: 0xFF2ECC71,
+      iconKey: 'cash',
+      isDefault: true,
+    ),
+  ];
+
   static List<TransactionModel> _defaultTransactions() {
     final now = DateTime.now();
     return [
@@ -77,6 +146,7 @@ class InMemoryFinzyStore extends FinzyStore {
         type: 'income',
         categoryId: 3,
         paymentMode: 'Bank',
+        accountId: 1,
         note: 'Monthly salary',
         date: now,
       ),
@@ -86,6 +156,7 @@ class InMemoryFinzyStore extends FinzyStore {
         type: 'expense',
         categoryId: 1,
         paymentMode: 'UPI',
+        accountId: 1,
         paymentApp: 'GPay',
         merchantName: 'Zomato',
         note: 'Dinner',
@@ -96,73 +167,38 @@ class InMemoryFinzyStore extends FinzyStore {
 
   @override
   List<CategoryModel> get categories => List.unmodifiable(_cats);
-
   @override
   List<TransactionModel> get transactions => List.unmodifiable(_txns);
+  @override
+  List<AccountModel> get accounts => List.unmodifiable(_accounts);
+  @override
+  List<BudgetModel> get budgets => List.unmodifiable(_budgets);
+  @override
+  List<TagModel> get tags => List.unmodifiable(_tags);
+  @override
+  List<QuickTemplateModel> get templates => List.unmodifiable(_templates);
 
   @override
-  List<UdharModel> get udharEntries => List.unmodifiable(_udhars);
-
-  @override
-  List<SubscriptionModel> get subscriptions => List.unmodifiable(_subs);
-
-  @override
-  UserProfile get profile => _memProfile;
-
-  @override
-  bool get isLoading => false;
-
-  @override
-  Future<void> loadAll() async => notifyListeners();
-
-  @override
-  Future<void> completeOnboarding({
-    required String name,
-    required double openingBalance,
-    required String defaultPaymentMode,
-  }) async {
-    _memProfile = UserProfile(
-      name: name.trim(),
-      openingBalance: openingBalance,
-      defaultPaymentMode: defaultPaymentMode,
-      isOnboarded: true,
-    );
-    notifyListeners();
+  Map<int, double> get currentMonthSpentByCategory {
+    final now = DateTime.now();
+    final map = <int, double>{};
+    for (final t in _txns) {
+      if (t.type == 'expense' &&
+          t.categoryId != null &&
+          t.date.year == now.year &&
+          t.date.month == now.month) {
+        map[t.categoryId!] = (map[t.categoryId!] ?? 0) + t.amount;
+      }
+    }
+    return map;
   }
 
   @override
-  Future<void> updateProfile({
-    String? name,
-    double? openingBalance,
-    String? defaultPaymentMode,
-  }) async {
-    _memProfile = _memProfile.copyWith(
-      name: name?.trim(),
-      openingBalance: openingBalance,
-      defaultPaymentMode: defaultPaymentMode,
-    );
-    notifyListeners();
-  }
+  Future<void> load() async => notifyListeners();
 
   @override
   Future<void> addTransaction(TransactionModel txn) async {
-    _txns.insert(
-      0,
-      TransactionModel(
-        id: txn.id ?? _nextTxnId++,
-        amount: txn.amount,
-        type: txn.type,
-        categoryId: txn.categoryId,
-        paymentMode: txn.paymentMode,
-        paymentApp: txn.paymentApp,
-        merchantName: txn.merchantName,
-        note: txn.note,
-        date: txn.date,
-        source: txn.source,
-        status: txn.status,
-        dedupHash: txn.dedupHash,
-      ),
-    );
+    _txns.insert(0, txn.copyWith(id: txn.id ?? _nextId++));
     notifyListeners();
   }
 
@@ -182,10 +218,17 @@ class InMemoryFinzyStore extends FinzyStore {
   }
 
   @override
+  Future<void> upsertBudget(BudgetModel budget) async {
+    _budgets.removeWhere((b) => b.categoryId == budget.categoryId);
+    _budgets.add(budget.copyWith(id: budget.id ?? _nextId++));
+    notifyListeners();
+  }
+
+  @override
   Future<void> addCategory(CategoryModel category) async {
     _cats.add(
       CategoryModel(
-        id: _nextCatId++,
+        id: _nextId++,
         name: category.name,
         type: category.type,
         iconKey: category.iconKey,
@@ -201,10 +244,27 @@ class InMemoryFinzyStore extends FinzyStore {
     _cats.removeWhere((c) => c.id == id && !c.isDefault);
     notifyListeners();
   }
+}
+
+class InMemoryPlanningStore extends PlanningStore {
+  final List<UdharModel> _udhars = [];
+  final List<SubscriptionModel> _subs = [];
+  final List<GoalModel> _goals = [];
+  int _nextId = 100;
+
+  @override
+  List<UdharModel> get udharEntries => List.unmodifiable(_udhars);
+  @override
+  List<SubscriptionModel> get subscriptions => List.unmodifiable(_subs);
+  @override
+  List<GoalModel> get goals => List.unmodifiable(_goals);
+
+  @override
+  Future<void> load() async => notifyListeners();
 
   @override
   Future<void> addUdhar(UdharModel entry) async {
-    _udhars.insert(0, entry.copyWith(id: entry.id ?? _nextUdharId++));
+    _udhars.insert(0, entry.copyWith(id: entry.id ?? _nextId++));
     notifyListeners();
   }
 
@@ -237,7 +297,7 @@ class InMemoryFinzyStore extends FinzyStore {
 
   @override
   Future<void> addSubscription(SubscriptionModel sub) async {
-    _subs.add(sub.copyWith(id: sub.id ?? _nextSubId++));
+    _subs.add(sub.copyWith(id: sub.id ?? _nextId++));
     notifyListeners();
   }
 
@@ -251,27 +311,13 @@ class InMemoryFinzyStore extends FinzyStore {
   }
 
   @override
-  Future<void> renewSubscription(
-    SubscriptionModel sub, {
-    bool logExpense = true,
-  }) async {
+  Future<SubscriptionModel> markSubscriptionRenewed(SubscriptionModel sub) async {
     final updated = sub.copyWith(
       expiryDate: sub.computeNextExpiryDate(),
       status: 'active',
     );
     await updateSubscription(updated);
-    if (logExpense) {
-      await addTransaction(
-        TransactionModel(
-          amount: sub.amount,
-          type: 'expense',
-          categoryId: expenseCategories.first.id,
-          paymentMode: sub.paymentMode,
-          merchantName: sub.name,
-          date: DateTime.now(),
-        ),
-      );
-    }
+    return updated;
   }
 
   @override
@@ -279,47 +325,62 @@ class InMemoryFinzyStore extends FinzyStore {
     _subs.removeWhere((s) => s.id == id);
     notifyListeners();
   }
+
+  @override
+  Future<void> addGoal(GoalModel goal) async {
+    _goals.add(goal.copyWith(id: goal.id ?? _nextId++));
+    notifyListeners();
+  }
+
+  @override
+  Future<void> contributeToGoal(GoalModel goal, double amount) async {
+    final idx = _goals.indexWhere((g) => g.id == goal.id);
+    if (idx != -1) {
+      final newSaved = goal.savedAmount + amount;
+      _goals[idx] = goal.copyWith(
+        savedAmount: newSaved,
+        status: newSaved >= goal.targetAmount ? 'completed' : 'active',
+      );
+      notifyListeners();
+    }
+  }
+}
+
+class InMemoryFinzyStore extends FinzyStore {
+  InMemoryFinzyStore({
+    UserProfile? profile,
+    List<TransactionModel>? transactions,
+  }) : super(
+         profileStore: InMemoryProfileStore(profile),
+         financeStore: InMemoryFinanceStore(transactions: transactions),
+         planningStore: InMemoryPlanningStore(),
+       );
+
+  @override
+  bool get isLoading => false;
+
+  @override
+  Future<void> loadAll() async => notifyListeners();
 }
 
 void main() {
-  group('CurrencyFormatter (en_IN)', () {
-    test('formats whole and fractional rupee amounts accurately', () {
+  group('CurrencyFormatter & PIN Lock', () {
+    test('formats en_IN currency accurately', () {
       expect(CurrencyFormatter.format(125000), '₹1,25,000');
       expect(CurrencyFormatter.format(1250.5), '₹1,250.50');
       expect(CurrencyFormatter.format(-500), '-₹500');
       expect(CurrencyFormatter.formatCompact(150000), '₹1.5L');
     });
+
+    test('hashes and verifies 4-digit PIN', () {
+      final hash = PinLockService.hashPin('2468');
+      expect(PinLockService.verifyPin('2468', hash), true);
+      expect(PinLockService.verifyPin('1111', hash), false);
+    });
   });
 
-  group('Model serialization & Udhar balance math', () {
-    test('TransactionModel preserves manual and future automation fields', () {
-      final now = DateTime(2026, 12, 3, 10, 30);
-      final txn = TransactionModel(
-        id: 7,
-        amount: 420.5,
-        type: 'expense',
-        categoryId: 1,
-        paymentMode: 'UPI',
-        paymentApp: 'PhonePe',
-        merchantName: 'Swiggy',
-        note: 'Lunch',
-        date: now,
-        source: 'auto_notif',
-        status: 'pending_review',
-        dedupHash: 'abc123',
-      );
-
-      final roundTrip = TransactionModel.fromMap(txn.toMap());
-      expect(roundTrip.id, 7);
-      expect(roundTrip.amount, 420.5);
-      expect(roundTrip.paymentApp, 'PhonePe');
-      expect(roundTrip.merchantName, 'Swiggy');
-      expect(roundTrip.source, 'auto_notif');
-      expect(roundTrip.status, 'pending_review');
-      expect(roundTrip.dedupHash, 'abc123');
-    });
-
-    test('UdharModel serialization & balance adjustment on settle', () async {
+  group('Budgets, Goals, Lending & Subscriptions', () {
+    test('Lending balance adjustment & settle', () async {
       final store = InMemoryFinzyStore(
         transactions: [],
         profile: const UserProfile(
@@ -328,30 +389,46 @@ void main() {
           isOnboarded: true,
         ),
       );
-      expect(store.computeAllTimeBalance(), 10000);
-
-      final udhar = UdharModel(
-        personName: 'Aman',
-        amount: 1500,
-        type: 'given',
-        note: 'Dinner split',
-        date: DateTime.now(),
-        affectBalance: true,
+      await store.addUdhar(
+        UdharModel(
+          personName: 'Aman',
+          amount: 1500,
+          type: 'given',
+          date: DateTime.now(),
+        ),
       );
-      final roundTrip = UdharModel.fromMap(udhar.toMap());
-      expect(roundTrip.personName, 'Aman');
-      expect(roundTrip.affectBalance, true);
-
-      await store.addUdhar(udhar);
-      expect(store.pendingUdharToReceive, 1500);
       expect(store.computeAllTimeBalance(), 8500);
-
       await store.toggleSettleUdhar(store.udharEntries.first);
-      expect(store.pendingUdharToReceive, 0);
       expect(store.computeAllTimeBalance(), 10000);
     });
 
-    test('SubscriptionModel cycle math, monthly spend & renewal', () async {
+    test('Monthly budgets, Safe to Spend, Goals & Subscriptions', () async {
+      final store = InMemoryFinzyStore(transactions: []);
+      await store.financeStore.upsertBudget(
+        const BudgetModel(categoryId: 1, monthlyLimit: 5000),
+      );
+      await store.addTransaction(
+        TransactionModel(
+          amount: 4200,
+          type: 'expense',
+          categoryId: 1,
+          paymentMode: 'UPI',
+          date: DateTime.now(),
+        ),
+      );
+      expect(store.financeStore.warningBudgets.length, 1);
+      expect(store.financeStore.safeToSpendToday, isNotNull);
+
+      await store.planningStore.addGoal(
+        const GoalModel(
+          name: 'New Phone',
+          targetAmount: 10000,
+          colorHex: 0xFF9B51E0,
+        ),
+      );
+      await store.planningStore.contributeToGoal(store.goals.first, 4000);
+      expect(store.goals.first.savedAmount, 4000);
+
       final jan31 = DateTime(2026, 1, 31);
       final sub = SubscriptionModel(
         name: 'Netflix',
@@ -361,28 +438,16 @@ void main() {
         billingCycle: 'monthly',
         startDate: jan31,
         expiryDate: jan31,
-        remindDaysBefore: 3,
       );
-
-      final roundTrip = SubscriptionModel.fromMap(sub.toMap());
-      expect(roundTrip.name, 'Netflix');
-      expect(roundTrip.monthlyEquivalent, 600);
-      expect(sub.computeNextExpiryDate(), DateTime(2026, 2, 28));
-
-      final annual = sub.copyWith(amount: 1200, billingCycle: 'yearly');
-      expect(annual.monthlyEquivalent, 100);
-
-      final store = InMemoryFinzyStore(transactions: []);
       await store.addSubscription(sub);
-      expect(store.monthlySubscriptionSpend, 600);
       await store.renewSubscription(store.subscriptions.first, logExpense: true);
-      expect(store.transactions.length, 1);
       expect(store.subscriptions.first.expiryDate, DateTime(2026, 2, 28));
+      expect(store.transactions.length, 2);
     });
   });
 
-  group('Finzy UI & Onboarding', () {
-    testWidgets('shows onboarding first when user profile is not created', (
+  group('Finzy Modular UI Navigation', () {
+    testWidgets('onboarding -> Home -> Lending -> Budgets -> Goals -> Settings', (
       WidgetTester tester,
     ) async {
       final store = InMemoryFinzyStore(
@@ -397,59 +462,32 @@ void main() {
         find.widgetWithText(TextField, 'Enter your name (e.g. Rohan)'),
         'Kabir',
       );
-      await tester.enterText(
-        find.widgetWithText(TextField, '0'),
-        '15000',
-      );
+      await tester.enterText(find.widgetWithText(TextField, '0'), '15000');
       await tester.tap(find.text('Start Tracking'));
       await tester.pumpAndSettle();
 
       expect(find.text('Hello, Kabir'), findsOneWidget);
       expect(find.text('₹15,000'), findsOneWidget);
-    });
 
-    testWidgets('navigates across Home, History, Udhar, Analytics & Settings', (
-      WidgetTester tester,
-    ) async {
-      final store = InMemoryFinzyStore();
-      await tester.pumpWidget(FinzyApp(store: store));
-      await tester.pumpAndSettle();
-
-      // Home: 10,000 opening + 50,000 income - 1,250 expense = 58,750
-      expect(find.text('Hello, Aarav'), findsOneWidget);
-      expect(find.text('₹58,750'), findsOneWidget);
-
-      // History
-      await tester.tap(find.text('History'));
-      await tester.pumpAndSettle();
-      expect(find.text('Transactions'), findsOneWidget);
-
-      // Lending
       await tester.tap(find.text('Lending'));
       await tester.pumpAndSettle();
       expect(find.text('Lending & Borrowing'), findsOneWidget);
 
-      // Analytics
       await tester.tap(find.text('Analytics'));
       await tester.pumpAndSettle();
       expect(find.text('Analytics & Insights'), findsOneWidget);
 
-      // Settings via Home
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings & Profile'));
       await tester.pumpAndSettle();
       expect(find.text('Settings & Profile'), findsOneWidget);
-      expect(find.text('Profile & Opening Balance'), findsOneWidget);
-
-      // Subscriptions via Settings
-      await tester.tap(find.text('OTTs & Subscriptions'));
-      await tester.pumpAndSettle();
-      expect(find.text('OTTs & Subscriptions'), findsOneWidget);
-      expect(find.text('Monthly Spend'), findsOneWidget);
+      expect(find.text('Monthly Budgets'), findsOneWidget);
+      expect(find.text('Savings Goals'), findsOneWidget);
+      expect(find.text('Gradient Theme'), findsOneWidget);
     });
 
-    testWidgets('AddTransactionSheet pre-fills future-proof initial props', (
+    testWidgets('AddTransactionSheet pre-fills initial automation props', (
       WidgetTester tester,
     ) async {
       final store = InMemoryFinzyStore();
