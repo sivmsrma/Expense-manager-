@@ -13,6 +13,7 @@ import '../../models/category_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/user_profile.dart';
 import '../db/database_helper.dart';
+import 'notification_service.dart';
 import 'profile_service.dart';
 
 class RestoreSummary {
@@ -20,12 +21,14 @@ class RestoreSummary {
   final int? categoriesCount;
   final int? transactionsCount;
   final int? udharCount;
+  final int? subscriptionsCount;
 
   const RestoreSummary({
     required this.format,
     this.categoriesCount,
     this.transactionsCount,
     this.udharCount,
+    this.subscriptionsCount,
   });
 }
 
@@ -33,12 +36,14 @@ class StorageInfo {
   final int categoryCount;
   final int transactionCount;
   final int udharCount;
+  final int subscriptionCount;
   final int databaseBytes;
 
   const StorageInfo({
     required this.categoryCount,
     required this.transactionCount,
     required this.udharCount,
+    required this.subscriptionCount,
     required this.databaseBytes,
   });
 
@@ -59,6 +64,7 @@ class BackupService {
     final categories = await dbHelper.getCategories();
     final transactions = await dbHelper.getTransactions();
     final udharEntries = await dbHelper.getUdharEntries();
+    final subscriptions = await dbHelper.getSubscriptions();
     final dbPath = await dbHelper.getDatabaseFilePath();
     final dbFile = File(dbPath);
     final bytes = await dbFile.exists() ? await dbFile.length() : 0;
@@ -67,6 +73,7 @@ class BackupService {
       categoryCount: categories.length,
       transactionCount: transactions.length,
       udharCount: udharEntries.length,
+      subscriptionCount: subscriptions.length,
       databaseBytes: bytes,
     );
   }
@@ -186,11 +193,14 @@ class BackupService {
       final cats = await dbHelper.getCategories();
       final txns = await dbHelper.getTransactions();
       final udhars = await dbHelper.getUdharEntries();
+      final subs = await dbHelper.getSubscriptions();
+      await NotificationService.instance.rescheduleAll(subs);
       return RestoreSummary(
         format: 'SQLite Database',
         categoriesCount: cats.length,
         transactionsCount: txns.length,
         udharCount: udhars.length,
+        subscriptionsCount: subs.length,
       );
     }
 
@@ -209,12 +219,15 @@ class BackupService {
         UserProfile.fromJson(Map<String, dynamic>.from(rawProfile)),
       );
     }
+    final subs = await DatabaseHelper.instance.getSubscriptions();
+    await NotificationService.instance.rescheduleAll(subs);
 
     return RestoreSummary(
       format: 'JSON Backup',
       categoriesCount: counts.categoriesCount,
       transactionsCount: counts.transactionsCount,
       udharCount: counts.udharCount,
+      subscriptionsCount: counts.subscriptionsCount,
     );
   }
 

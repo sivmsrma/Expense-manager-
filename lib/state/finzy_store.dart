@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/db/database_helper.dart';
+import '../core/services/notification_service.dart';
 import '../core/services/profile_service.dart';
 import '../models/category_model.dart';
+import '../models/subscription_model.dart';
 import '../models/transaction_model.dart';
 import '../models/udhar_model.dart';
 import '../models/user_profile.dart';
@@ -13,12 +15,14 @@ class FinzyStore extends ChangeNotifier {
   List<CategoryModel> _categories = [];
   List<TransactionModel> _transactions = [];
   List<UdharModel> _udharEntries = [];
+  List<SubscriptionModel> _subscriptions = [];
   UserProfile _profile = const UserProfile(name: '');
   bool _isLoading = true;
 
   List<CategoryModel> get categories => List.unmodifiable(_categories);
   List<TransactionModel> get transactions => List.unmodifiable(_transactions);
   List<UdharModel> get udharEntries => List.unmodifiable(_udharEntries);
+  List<SubscriptionModel> get subscriptions => List.unmodifiable(_subscriptions);
   UserProfile get profile => _profile;
   bool get isLoading => _isLoading;
 
@@ -57,9 +61,6 @@ class FinzyStore extends ChangeNotifier {
     return sum;
   }
 
-  /// Net effect of unsettled Udhar entries marked `affectBalance` on available cash.
-  /// Lending money (`given`) reduces current available balance until returned;
-  /// borrowing (`taken`) increases available balance until repaid.
   double get pendingUdharBalanceImpact {
     double impact = 0;
     for (final u in udharEntries) {
@@ -68,6 +69,19 @@ class FinzyStore extends ChangeNotifier {
     }
     return impact;
   }
+
+  double get monthlySubscriptionSpend {
+    double sum = 0;
+    for (final sub in subscriptions) {
+      if (sub.isActive) {
+        sum += sub.monthlyEquivalent;
+      }
+    }
+    return sum;
+  }
+
+  List<SubscriptionModel> get expiringSoonSubscriptions =>
+      subscriptions.where((s) => s.isExpiringSoon()).toList();
 
   double computeAllTimeBalance() {
     double income = 0;
@@ -90,12 +104,15 @@ class FinzyStore extends ChangeNotifier {
         _db.getCategories(),
         _db.getTransactions(),
         _db.getUdharEntries(),
+        _db.getSubscriptions(),
         ProfileService.loadProfile(),
       ]);
       _categories = results[0] as List<CategoryModel>;
       _transactions = results[1] as List<TransactionModel>;
       _udharEntries = results[2] as List<UdharModel>;
-      _profile = results[3] as UserProfile;
+      _subscriptions = results[3] as List<SubscriptionModel>;
+      _profile = results[4] as UserProfile;
+      await NotificationService.instance.rescheduleAll(_subscriptions);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -202,6 +219,75 @@ class FinzyStore extends ChangeNotifier {
   Future<void> deleteUdhar(int id) async {
     await _db.deleteUdhar(id);
     _udharEntries = await _db.getUdharEntries();
+    notifyListeners();
+  }
+
+  Future<void> addSubscription(SubscriptionModel sub) async {
+    if (sub.remindDaysBefore >= 0 && sub.isActive) {
+      await NotificationService.instance.requestPermissions();
+    }
+    final insertedId = await _db.insertSubscription(sub);
+    _subscriptions = await _db.getSubscriptions();
+    final saved = sub.copyWith(id: insertedId);
+    await NotificationService.instance.syncSubscriptionReminders(saved);
+    notifyListeners();
+  }
+
+  Future<void> updateSubscription(SubscriptionModel sub) async {
+    if (sub.remindDaysBefore >= 0 && sub.isActive) {
+      await NotificationService.instance.requestPermissions();
+    }
+    await _db.updateSubscription(sub);
+    _subscriptions = await _db.getSubscriptions();
+    await NotificationService.instance.syncSubscriptionReminders(sub);
+    notifyListeners();
+  }
+
+  Future<void> renewSubscription(
+    SubscriptionModel sub, {
+    bool logExpense = true,
+  }) async {
+    final nextExpiry = sub.computeNextExpiryDate();
+    final updated = sub.copyWith(
+      expiryDate: nextExpiry,
+      status: 'active',
+    );
+    await _db.updateSubscription(updated);
+    await NotificationService.instance.syncSubscriptionReminders(updated);
+
+    if (logExpense) {
+      final matchingCategory = expenseCategories.where(
+        (c) =>
+            c.iconKey == 'entertainment' ||
+            c.iconKey == 'bills' ||
+            c.iconKey == 'subscriptions',
+      );
+      final categoryId = matchingCategory.isNotEmpty
+          ? matchingCategory.first.id
+          : (expenseCategories.isNotEmpty ? expenseCategories.first.id : null);
+
+      await _db.insertTransaction(
+        TransactionModel(
+          amount: sub.amount,
+          type: 'expense',
+          categoryId: categoryId,
+          paymentMode: sub.paymentMode,
+          merchantName: sub.name,
+          note: '${sub.billingCycleLabel} subscription renewal',
+          date: DateTime.now(),
+        ),
+      );
+      _transactions = await _db.getTransactions();
+    }
+
+    _subscriptions = await _db.getSubscriptions();
+    notifyListeners();
+  }
+
+  Future<void> deleteSubscription(int id) async {
+    await _db.deleteSubscription(id);
+    await NotificationService.instance.cancelSubscriptionReminders(id);
+    _subscriptions = await _db.getSubscriptions();
     notifyListeners();
   }
 }

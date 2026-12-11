@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:finzy/core/utils/formatters.dart';
 import 'package:finzy/main.dart';
 import 'package:finzy/models/category_model.dart';
+import 'package:finzy/models/subscription_model.dart';
 import 'package:finzy/models/transaction_model.dart';
 import 'package:finzy/models/udhar_model.dart';
 import 'package:finzy/models/user_profile.dart';
@@ -14,19 +15,23 @@ class InMemoryFinzyStore extends FinzyStore {
   final List<CategoryModel> _cats;
   final List<TransactionModel> _txns;
   final List<UdharModel> _udhars;
+  final List<SubscriptionModel> _subs;
   UserProfile _memProfile;
   int _nextCatId = 100;
   int _nextTxnId = 100;
   int _nextUdharId = 100;
+  int _nextSubId = 100;
 
   InMemoryFinzyStore({
     List<CategoryModel>? categories,
     List<TransactionModel>? transactions,
     List<UdharModel>? udhars,
+    List<SubscriptionModel>? subscriptions,
     UserProfile? profile,
   }) : _cats = List.of(categories ?? _defaultCategories()),
        _txns = List.of(transactions ?? _defaultTransactions()),
        _udhars = List.of(udhars ?? []),
+       _subs = List.of(subscriptions ?? []),
        _memProfile =
            profile ??
            const UserProfile(
@@ -97,6 +102,9 @@ class InMemoryFinzyStore extends FinzyStore {
 
   @override
   List<UdharModel> get udharEntries => List.unmodifiable(_udhars);
+
+  @override
+  List<SubscriptionModel> get subscriptions => List.unmodifiable(_subs);
 
   @override
   UserProfile get profile => _memProfile;
@@ -226,6 +234,51 @@ class InMemoryFinzyStore extends FinzyStore {
     _udhars.removeWhere((u) => u.id == id);
     notifyListeners();
   }
+
+  @override
+  Future<void> addSubscription(SubscriptionModel sub) async {
+    _subs.add(sub.copyWith(id: sub.id ?? _nextSubId++));
+    notifyListeners();
+  }
+
+  @override
+  Future<void> updateSubscription(SubscriptionModel sub) async {
+    final idx = _subs.indexWhere((s) => s.id == sub.id);
+    if (idx != -1) {
+      _subs[idx] = sub;
+      notifyListeners();
+    }
+  }
+
+  @override
+  Future<void> renewSubscription(
+    SubscriptionModel sub, {
+    bool logExpense = true,
+  }) async {
+    final updated = sub.copyWith(
+      expiryDate: sub.computeNextExpiryDate(),
+      status: 'active',
+    );
+    await updateSubscription(updated);
+    if (logExpense) {
+      await addTransaction(
+        TransactionModel(
+          amount: sub.amount,
+          type: 'expense',
+          categoryId: expenseCategories.first.id,
+          paymentMode: sub.paymentMode,
+          merchantName: sub.name,
+          date: DateTime.now(),
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteSubscription(int id) async {
+    _subs.removeWhere((s) => s.id == id);
+    notifyListeners();
+  }
 }
 
 void main() {
@@ -297,6 +350,35 @@ void main() {
       expect(store.pendingUdharToReceive, 0);
       expect(store.computeAllTimeBalance(), 10000);
     });
+
+    test('SubscriptionModel cycle math, monthly spend & renewal', () async {
+      final jan31 = DateTime(2026, 1, 31);
+      final sub = SubscriptionModel(
+        name: 'Netflix',
+        serviceKey: 'netflix',
+        colorHex: 0xFFE50914,
+        amount: 600,
+        billingCycle: 'monthly',
+        startDate: jan31,
+        expiryDate: jan31,
+        remindDaysBefore: 3,
+      );
+
+      final roundTrip = SubscriptionModel.fromMap(sub.toMap());
+      expect(roundTrip.name, 'Netflix');
+      expect(roundTrip.monthlyEquivalent, 600);
+      expect(sub.computeNextExpiryDate(), DateTime(2026, 2, 28));
+
+      final annual = sub.copyWith(amount: 1200, billingCycle: 'yearly');
+      expect(annual.monthlyEquivalent, 100);
+
+      final store = InMemoryFinzyStore(transactions: []);
+      await store.addSubscription(sub);
+      expect(store.monthlySubscriptionSpend, 600);
+      await store.renewSubscription(store.subscriptions.first, logExpense: true);
+      expect(store.transactions.length, 1);
+      expect(store.subscriptions.first.expiryDate, DateTime(2026, 2, 28));
+    });
   });
 
   group('Finzy UI & Onboarding', () {
@@ -359,6 +441,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Settings & Profile'), findsOneWidget);
       expect(find.text('Profile & Opening Balance'), findsOneWidget);
+
+      // Subscriptions via Settings
+      await tester.tap(find.text('OTTs & Subscriptions'));
+      await tester.pumpAndSettle();
+      expect(find.text('OTTs & Subscriptions'), findsOneWidget);
+      expect(find.text('Monthly Spend'), findsOneWidget);
     });
 
     testWidgets('AddTransactionSheet pre-fills future-proof initial props', (

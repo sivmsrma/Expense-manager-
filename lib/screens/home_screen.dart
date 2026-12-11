@@ -6,6 +6,7 @@ import '../models/transaction_model.dart';
 import '../state/finzy_store.dart';
 import '../widgets/transaction_tile.dart';
 import 'add_transaction_sheet.dart';
+import 'subscriptions_screen.dart';
 
 enum HomeQuickFilter { all, today, week, month, custom }
 
@@ -127,6 +128,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final categoryMap = store.categoryById;
     final hasUdhar =
         store.pendingUdharToReceive > 0 || store.pendingUdharToPay > 0;
+    final expiringSubs = store.expiringSoonSubscriptions;
+    final hasSubs = store.subscriptions.isNotEmpty;
 
     return SafeArea(
       child: RefreshIndicator(
@@ -195,6 +198,76 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+            ),
+            // Subscriptions & OTTs Quick Banner
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SubscriptionsScreen(),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: expiringSubs.isNotEmpty
+                      ? const Color(0xFFFFF8EC)
+                      : AppTheme.cardWhite,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: AppTheme.softCardShadow,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: (expiringSubs.isNotEmpty
+                                ? const Color(0xFFF59E0B)
+                                : AppTheme.primaryCoral)
+                            .withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        expiringSubs.isNotEmpty
+                            ? Icons.notifications_active_rounded
+                            : Icons.subscriptions_rounded,
+                        color: expiringSubs.isNotEmpty
+                            ? const Color(0xFFD97706)
+                            : AppTheme.primaryCoral,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        expiringSubs.isNotEmpty
+                            ? '${expiringSubs.length} subscription${expiringSubs.length == 1 ? '' : 's'} expiring soon • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
+                            : (hasSubs
+                                ? 'Subscriptions • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
+                                : 'OTTs & Subscriptions • Track renewals & alerts'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppTheme.textMuted,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
 
@@ -386,6 +459,76 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
+            // Subscriptions & OTTs Quick Banner
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SubscriptionsScreen(),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: expiringSubs.isNotEmpty
+                      ? const Color(0xFFFFF8EC)
+                      : AppTheme.cardWhite,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: AppTheme.softCardShadow,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: (expiringSubs.isNotEmpty
+                                ? const Color(0xFFF59E0B)
+                                : AppTheme.primaryCoral)
+                            .withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        expiringSubs.isNotEmpty
+                            ? Icons.notifications_active_rounded
+                            : Icons.subscriptions_rounded,
+                        color: expiringSubs.isNotEmpty
+                            ? const Color(0xFFD97706)
+                            : AppTheme.primaryCoral,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        expiringSubs.isNotEmpty
+                            ? '${expiringSubs.length} subscription${expiringSubs.length == 1 ? '' : 's'} expiring soon • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
+                            : (hasSubs
+                                ? 'Subscriptions • ${CurrencyFormatter.format(store.monthlySubscriptionSpend)}/mo'
+                                : 'OTTs & Subscriptions • Track renewals & alerts'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppTheme.textMuted,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
 
             // Quick Filter Pills: All, Today, Week, Month, Custom

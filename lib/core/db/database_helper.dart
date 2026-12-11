@@ -2,6 +2,7 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../models/category_model.dart';
+import '../../models/subscription_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/udhar_model.dart';
 
@@ -22,7 +23,7 @@ class DatabaseHelper {
     final path = join(dbPath, filePath);
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -62,12 +63,16 @@ class DatabaseHelper {
     ''');
 
     await _createUdharTable(db);
+    await _createSubscriptionsTable(db);
     await _seedDefaultCategories(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await _createUdharTable(db);
+    }
+    if (oldVersion < 3) {
+      await _createSubscriptionsTable(db);
     }
   }
 
@@ -84,6 +89,26 @@ class DatabaseHelper {
         status TEXT DEFAULT 'pending' CHECK(status IN ('pending', 'settled')),
         settled_at TEXT,
         affect_balance INTEGER DEFAULT 1
+      )
+    ''');
+  }
+
+  Future<void> _createSubscriptionsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS subscriptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        service_key TEXT NOT NULL,
+        color_hex INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        billing_cycle TEXT NOT NULL CHECK(billing_cycle IN ('monthly', 'quarterly', 'yearly', 'custom')),
+        start_date TEXT NOT NULL,
+        expiry_date TEXT NOT NULL,
+        remind_days_before INTEGER DEFAULT 3,
+        auto_renew INTEGER DEFAULT 1,
+        payment_mode TEXT DEFAULT 'UPI',
+        status TEXT DEFAULT 'active' CHECK(status IN ('active', 'paused', 'cancelled')),
+        note TEXT
       )
     ''');
   }
@@ -170,7 +195,7 @@ class DatabaseHelper {
     return maps.map((e) => TransactionModel.fromMap(e)).toList();
   }
 
-  // --- UDHAR (LENDING / BORROWING) CRUD ---
+  // --- LENDING / BORROWING CRUD ---
   Future<int> insertUdhar(UdharModel entry) async {
     final db = await database;
     return await db.insert('udhar_entries', entry.toMap());
@@ -195,9 +220,39 @@ class DatabaseHelper {
     final db = await database;
     final maps = await db.query(
       'udhar_entries',
-      orderBy: "status ASC, date DESC, id DESC",
+      orderBy: 'status ASC, date DESC, id DESC',
     );
     return maps.map((e) => UdharModel.fromMap(e)).toList();
+  }
+
+  // --- SUBSCRIPTIONS / OTT CRUD ---
+  Future<int> insertSubscription(SubscriptionModel sub) async {
+    final db = await database;
+    return await db.insert('subscriptions', sub.toMap());
+  }
+
+  Future<int> updateSubscription(SubscriptionModel sub) async {
+    final db = await database;
+    return await db.update(
+      'subscriptions',
+      sub.toMap(),
+      where: 'id = ?',
+      whereArgs: [sub.id],
+    );
+  }
+
+  Future<int> deleteSubscription(int id) async {
+    final db = await database;
+    return await db.delete('subscriptions', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<SubscriptionModel>> getSubscriptions() async {
+    final db = await database;
+    final maps = await db.query(
+      'subscriptions',
+      orderBy: 'status ASC, expiry_date ASC, id DESC',
+    );
+    return maps.map((e) => SubscriptionModel.fromMap(e)).toList();
   }
 
   // --- BACKUP, RESTORE & STORAGE INFO ---
@@ -211,24 +266,42 @@ class DatabaseHelper {
   }) async {
     final db = await database;
     final categories = await db.query('categories', orderBy: 'id ASC');
-    final transactions = await db.query('transactions', orderBy: 'date DESC, id DESC');
-    final udharEntries = await db.query('udhar_entries', orderBy: 'date DESC, id DESC');
+    final transactions = await db.query(
+      'transactions',
+      orderBy: 'date DESC, id DESC',
+    );
+    final udharEntries = await db.query(
+      'udhar_entries',
+      orderBy: 'date DESC, id DESC',
+    );
+    final subscriptions = await db.query(
+      'subscriptions',
+      orderBy: 'expiry_date ASC, id DESC',
+    );
     return {
       'app': 'Finzy',
-      'schema_version': 2,
+      'schema_version': 3,
       'exported_at': DateTime.now().toIso8601String(),
       'profile': ?profileJson,
       'categories': categories,
       'transactions': transactions,
       'udhar_entries': udharEntries,
+      'subscriptions': subscriptions,
     };
   }
 
-  Future<({int categoriesCount, int transactionsCount, int udharCount})>
-      restoreFromJsonMap(Map<String, dynamic> data) async {
+  Future<
+    ({
+      int categoriesCount,
+      int transactionsCount,
+      int udharCount,
+      int subscriptionsCount,
+    })
+  > restoreFromJsonMap(Map<String, dynamic> data) async {
     final rawCategories = data['categories'];
     final rawTransactions = data['transactions'];
     final rawUdhar = data['udhar_entries'];
+    final rawSubscriptions = data['subscriptions'];
     if (rawCategories is! List || rawTransactions is! List) {
       throw const FormatException(
         'Invalid backup format: missing categories or transactions list.',
@@ -237,10 +310,13 @@ class DatabaseHelper {
 
     final db = await database;
     var restoredUdharCount = 0;
+    var restoredSubsCount = 0;
+
     await db.transaction((txn) async {
       await txn.delete('transactions');
       await txn.delete('categories');
       await txn.delete('udhar_entries');
+      await txn.delete('subscriptions');
 
       final restoredCategoryIds = <int>{};
       for (final item in rawCategories) {
@@ -300,12 +376,37 @@ class DatabaseHelper {
           restoredUdharCount++;
         }
       }
+
+      if (rawSubscriptions is List) {
+        for (final item in rawSubscriptions) {
+          if (item is! Map) continue;
+          final map = Map<String, dynamic>.from(item);
+          await txn.insert('subscriptions', {
+            'id': map['id'],
+            'name': map['name'] as String,
+            'service_key': map['service_key'] as String? ?? 'custom',
+            'color_hex': (map['color_hex'] as num).toInt(),
+            'amount': (map['amount'] as num).toDouble(),
+            'billing_cycle': map['billing_cycle'] as String? ?? 'monthly',
+            'start_date': map['start_date'] as String,
+            'expiry_date': map['expiry_date'] as String,
+            'remind_days_before':
+                (map['remind_days_before'] as num?)?.toInt() ?? 3,
+            'auto_renew': (map['auto_renew'] as num?)?.toInt() ?? 1,
+            'payment_mode': map['payment_mode'] as String? ?? 'UPI',
+            'status': map['status'] as String? ?? 'active',
+            'note': map['note'] as String?,
+          });
+          restoredSubsCount++;
+        }
+      }
     });
 
     return (
       categoriesCount: rawCategories.length,
       transactionsCount: rawTransactions.length,
       udharCount: restoredUdharCount,
+      subscriptionsCount: restoredSubsCount,
     );
   }
 

@@ -2,10 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/services/backup_service.dart';
+import '../core/services/notification_service.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../state/finzy_store.dart';
 import 'category_manager_screen.dart';
+import 'subscriptions_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -85,7 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 title: const Text('JSON Backup (.json)'),
                 subtitle: const Text(
-                  'Includes profile, categories, transactions & lending',
+                  'Includes profile, categories, transactions, lending & subscriptions',
                 ),
                 onTap: () => Navigator.of(ctx).pop('json'),
               ),
@@ -163,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Restored ${summary.format}: ${summary.categoriesCount ?? 0} categories, ${summary.transactionsCount ?? 0} transactions, ${summary.udharCount ?? 0} lending entries.',
+              'Restored ${summary.format}: ${summary.categoriesCount ?? 0} categories, ${summary.transactionsCount ?? 0} transactions, ${summary.udharCount ?? 0} lending, ${summary.subscriptionsCount ?? 0} subscriptions.',
             ),
           ),
         );
@@ -308,6 +310,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           '• Categories: ${info.categoryCount}\n'
           '• Transactions: ${info.transactionCount}\n'
           '• Lending Entries: ${info.udharCount}\n'
+          '• Subscriptions: ${info.subscriptionCount}\n'
           '• Database Size: ${info.formattedSize}\n\n'
           'Finzy is 100% offline. No data ever leaves your phone unless you explicitly export or share a backup.',
         ),
@@ -376,6 +379,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const CategoryManagerScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1, indent: 60),
+                    _SettingsRow(
+                      icon: Icons.subscriptions_rounded,
+                      iconColor: AppTheme.primaryCoral,
+                      title: 'OTTs & Subscriptions',
+                      trailingText: '${store.subscriptions.length} saved',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SubscriptionsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1, indent: 60),
+                    _SettingsRow(
+                      icon: Icons.notifications_active_outlined,
+                      iconColor: const Color(0xFFF59E0B),
+                      title: 'Test Expiry Notification',
+                      onTap: () async {
+                        final granted = await NotificationService.instance
+                            .sendTestNotification();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              granted
+                                  ? 'Test notification sent!'
+                                  : 'Triggered test alert. Verify notification permission in Settings if not visible.',
+                            ),
                           ),
                         );
                       },
