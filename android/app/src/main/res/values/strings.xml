@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Finzy</string>
+    <string name="wallpaper_description">Finzy Live Finance, Parallax &amp; Video Wallpaper</string>
+    <string name="clock_widget_label">Finzy Clock Face</string>
+    <string name="finance_widget_label">Finzy Quick Balance</string>
+    <string name="countdown_widget_label">Finzy Goal &amp; Battery Ring</string>
+    <string name="device_admin_label">Finzy Lock-Screen Monitor</string>
+    <string name="device_admin_desc">Detects 5+ failed phone unlock attempts and logs timestamps locally for your security.</string>
+    <string name="shortcut_add_expense">Add Expense</string>
+    <string name="shortcut_vouchers">Vouchers</string>
+    <string name="shortcut_studio">S24 Studio</string>
+    <string name="shortcut_security">Intruder Logs</string>
+</resources>

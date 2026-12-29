@@ -30,7 +30,7 @@ class DatabaseService {
     final path = join(await getDatabasesPath(), filePath);
     return openDatabase(
       path,
-      version: 5,
+      version: 6,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
         await db.rawQuery('PRAGMA journal_mode = WAL');
@@ -89,6 +89,7 @@ class DatabaseService {
     await _createSubscriptionsTable(db);
     await _createVouchersTable(db);
     await _createNotificationLogsTable(db);
+    await _createSecurityEventsTable(db);
     await _createIndexes(db);
     await _seedDefaultCategories(db);
     await _seedDefaultAccounts(db);
@@ -126,6 +127,10 @@ class DatabaseService {
       await _createNotificationLogsTable(db);
       await _createIndexes(db);
       await _seedDefaultAccounts(db);
+    }
+    if (oldVersion < 6) {
+      await _createSecurityEventsTable(db);
+      await _createIndexes(db);
     }
   }
 
@@ -282,6 +287,20 @@ class DatabaseService {
     ''');
   }
 
+  Future<void> _createSecurityEventsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS security_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source TEXT NOT NULL CHECK(source IN ('app_lock', 'device_lock')),
+        attempt_count INTEGER NOT NULL DEFAULT 5,
+        photo_path TEXT,
+        note TEXT,
+        captured_at TEXT NOT NULL,
+        acknowledged INTEGER DEFAULT 0
+      )
+    ''');
+  }
+
   Future<void> _createIndexes(Database db) async {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_txn_date ON transactions(date DESC)',
@@ -309,6 +328,9 @@ class DatabaseService {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_vouchers_status_expiry ON vouchers(status, expiry_date ASC)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_security_events_captured ON security_events(captured_at DESC)',
     );
   }
 

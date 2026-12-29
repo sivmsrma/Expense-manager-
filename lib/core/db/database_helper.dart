@@ -27,11 +27,12 @@ class DatabaseHelper {
       db.query('udhar_entries', orderBy: 'date DESC, id DESC'),
       db.query('subscriptions', orderBy: 'expiry_date ASC, id DESC'),
       db.query('vouchers', orderBy: 'expiry_date ASC, id DESC'),
+      db.query('security_events', orderBy: 'captured_at DESC, id DESC'),
     ]);
 
     return {
       'app': 'Finzy',
-      'schema_version': 5,
+      'schema_version': 6,
       'exported_at': DateTime.now().toIso8601String(),
       'profile': ?profileJson,
       'categories': results[0],
@@ -44,6 +45,7 @@ class DatabaseHelper {
       'udhar_entries': results[7],
       'subscriptions': results[8],
       'vouchers': results[9],
+      'security_events': results[10],
     };
   }
 
@@ -81,6 +83,7 @@ class DatabaseHelper {
       await txn.delete('subscriptions');
       await txn.delete('vouchers');
       await txn.delete('notification_logs');
+      await txn.delete('security_events');
 
       final catIds = <int>{};
       for (final item in rawCategories.whereType<Map>()) {
@@ -275,6 +278,23 @@ class DatabaseHelper {
                 m['created_at'] as String? ?? DateTime.now().toIso8601String(),
           });
           vouchersCount++;
+        }
+      }
+
+      final rawSecurityEvents = data['security_events'];
+      if (rawSecurityEvents is List) {
+        for (final item in rawSecurityEvents.whereType<Map>()) {
+          final m = Map<String, dynamic>.from(item);
+          await txn.insert('security_events', {
+            'id': m['id'],
+            'source': m['source'] as String? ?? 'app_lock',
+            'attempt_count': (m['attempt_count'] as num?)?.toInt() ?? 5,
+            'photo_path': m['photo_path'] as String?,
+            'note': m['note'] as String?,
+            'captured_at':
+                m['captured_at'] as String? ?? DateTime.now().toIso8601String(),
+            'acknowledged': (m['acknowledged'] as num?)?.toInt() ?? 0,
+          });
         }
       }
     });

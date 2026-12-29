@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/services/device_customizer_service.dart';
 import '../core/services/notification_service.dart';
+import '../core/utils/formatters.dart';
 import '../models/account_model.dart';
 import '../models/budget_model.dart';
 import '../models/category_model.dart';
@@ -124,10 +126,31 @@ class FinzyStore extends ChangeNotifier {
         transactions: financeStore.transactions,
         vouchers: planningStore.vouchers,
       );
+      await syncNativeWidgetSummary();
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> syncNativeWidgetSummary() async {
+    final now = DateTime.now();
+    var todaySpent = 0.0;
+    for (final t in transactions) {
+      if (t.type == 'expense' &&
+          t.date.year == now.year &&
+          t.date.month == now.month &&
+          t.date.day == now.day) {
+        todaySpent += t.amount;
+      }
+    }
+    final safe = financeStore.safeToSpendToday;
+    await DeviceCustomizerService.syncNativePrefs(
+      profileStore.s24Config,
+      balanceText: CurrencyFormatter.format(computeAllTimeBalance()),
+      todaySpentText: CurrencyFormatter.format(todaySpent),
+      safeSpendText: safe == null ? null : CurrencyFormatter.format(safe),
+    );
   }
 
   // Convenience proxies for tests & screens
@@ -182,11 +205,20 @@ class FinzyStore extends ChangeNotifier {
   Future<void> setDefaultPaymentMode(String mode) =>
       profileStore.updateProfile(defaultPaymentMode: mode);
 
-  Future<void> addTransaction(TransactionModel txn) =>
-      financeStore.addTransaction(txn);
-  Future<void> updateTransaction(TransactionModel txn) =>
-      financeStore.updateTransaction(txn);
-  Future<void> deleteTransaction(int id) => financeStore.deleteTransaction(id);
+  Future<void> addTransaction(TransactionModel txn) async {
+    await financeStore.addTransaction(txn);
+    await syncNativeWidgetSummary();
+  }
+
+  Future<void> updateTransaction(TransactionModel txn) async {
+    await financeStore.updateTransaction(txn);
+    await syncNativeWidgetSummary();
+  }
+
+  Future<void> deleteTransaction(int id) async {
+    await financeStore.deleteTransaction(id);
+    await syncNativeWidgetSummary();
+  }
   Future<void> addCategory(CategoryModel cat) => financeStore.addCategory(cat);
   Future<void> deleteCategory(int id) => financeStore.deleteCategory(id);
   Future<void> addUdhar(UdharModel entry) => planningStore.addUdhar(entry);

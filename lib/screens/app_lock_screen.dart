@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/services/device_customizer_service.dart';
 import '../core/theme/app_theme.dart';
+import '../models/security_event_model.dart';
 import '../state/finzy_store.dart';
 
 class AppLockScreen extends StatefulWidget {
@@ -14,6 +19,15 @@ class _AppLockScreenState extends State<AppLockScreen> {
   String _enteredPin = '';
   String? _errorText;
   bool _triedAutoBiometric = false;
+  int _failedAttempts = 0;
+  int _cooldownSeconds = 0;
+  Timer? _cooldownTimer;
+
+  @override
+  void dispose() {
+    _cooldownTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -28,22 +42,76 @@ class _AppLockScreenState extends State<AppLockScreen> {
   }
 
   void _onDigitTap(String digit) {
-    if (_enteredPin.length >= 4) return;
+    if (_cooldownSeconds > 0 || _enteredPin.length >= 4) return;
+    final profileStore = FinzyScope.of(context).profileStore;
+    if (profileStore.s24Config.hapticsEnabled) {
+      HapticFeedback.selectionClick();
+    }
     setState(() {
       _errorText = null;
       _enteredPin += digit;
     });
 
     if (_enteredPin.length == 4) {
-      final profileStore = FinzyScope.of(context).profileStore;
       final ok = profileStore.verifyPinAndUnlock(_enteredPin);
-      if (!ok) {
+      if (ok) {
+        _failedAttempts = 0;
+      } else {
+        _failedAttempts++;
+        final threshold = profileStore.s24Config.failedPinThreshold;
+        final hitThreshold = _failedAttempts > 0 && _failedAttempts % threshold == 0;
+        if (hitThreshold) {
+          _triggerIntruderCapture(profileStore, _failedAttempts);
+          _startCooldown();
+        }
         setState(() {
-          _errorText = 'Incorrect PIN. Please try again.';
+          _errorText = hitThreshold
+              ? 'Too many failed attempts. Locked for 30s.'
+              : 'Incorrect PIN ($_failedAttempts/$threshold attempts).';
           _enteredPin = '';
         });
       }
     }
+  }
+
+  void _startCooldown() {
+    _cooldownTimer?.cancel();
+    setState(() => _cooldownSeconds = 30);
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_cooldownSeconds <= 1) {
+        timer.cancel();
+        setState(() {
+          _cooldownSeconds = 0;
+          _errorText = null;
+        });
+      } else {
+        setState(() => _cooldownSeconds--);
+      }
+    });
+  }
+
+  Future<void> _triggerIntruderCapture(
+    ProfileStore profileStore,
+    int attempts,
+  ) async {
+    String? photoPath;
+    if (profileStore.s24Config.intruderSelfieEnabled) {
+      photoPath = await DeviceCustomizerService.captureIntruderSnapshot();
+    }
+    await profileStore.recordSecurityEvent(
+      SecurityEventModel(
+        source: 'app_lock',
+        attemptCount: attempts,
+        photoPath: photoPath,
+        note: photoPath != null
+            ? 'Front camera snapshot captured'
+            : 'Failed PIN threshold reached',
+      ),
+    );
   }
 
   void _onBackspace() {
@@ -117,16 +185,25 @@ class _AppLockScreenState extends State<AppLockScreen> {
                 const SizedBox(height: 14),
                 SizedBox(
                   height: 20,
-                  child: _errorText != null
+                  child: _cooldownSeconds > 0
                       ? Text(
-                          _errorText!,
+                          'Try again in ${_cooldownSeconds}s',
                           style: const TextStyle(
                             color: AppTheme.expenseRed,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                           ),
                         )
-                      : null,
+                      : (_errorText != null
+                          ? Text(
+                              _errorText!,
+                              style: const TextStyle(
+                                color: AppTheme.expenseRed,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            )
+                          : null),
                 ),
                 const SizedBox(height: 20),
                 _PinPad(

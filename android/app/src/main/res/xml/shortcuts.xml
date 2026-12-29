@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_add"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_add_expense">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.shivam.finzy.finzy"
+            android:targetClass="com.shivam.finzy.finzy.MainActivity">
+            <extra android:name="finzy_route" android:value="add_transaction" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="vouchers"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_vouchers">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.shivam.finzy.finzy"
+            android:targetClass="com.shivam.finzy.finzy.MainActivity">
+            <extra android:name="finzy_route" android:value="vouchers" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="s24_studio"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_studio">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.shivam.finzy.finzy"
+            android:targetClass="com.shivam.finzy.finzy.MainActivity">
+            <extra android:name="finzy_route" android:value="s24_studio" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="intruder_logs"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_security">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.shivam.finzy.finzy"
+            android:targetClass="com.shivam.finzy.finzy.MainActivity">
+            <extra android:name="finzy_route" android:value="intruder_logs" />
+        </intent>
+    </shortcut>
+</shortcuts>

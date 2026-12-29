@@ -11,6 +11,8 @@ import '../state/finzy_store.dart';
 import 'budgets_screen.dart';
 import 'category_manager_screen.dart';
 import 'goals_screen.dart';
+import 's24_studio/intruder_logs_screen.dart';
+import 's24_studio/s24_studio_screen.dart';
 import 'subscriptions_screen.dart';
 import 'vouchers_screen.dart';
 import 'wallets_tags_screen.dart';
@@ -735,8 +737,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 14),
 
                 _SettingsSectionCard(
-                  title: 'Security, Theme & App Info',
+                  title: 'Security, S24 Studio & App Info',
                   children: [
+                    _SettingsRow(
+                      icon: Icons.auto_awesome_rounded,
+                      iconColor: AppTheme.primaryPurple,
+                      title: 'S24 Studio (Wallpapers, Charging, Widgets, Icons)',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const S24StudioScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, indent: 60),
+                    _SettingsRow(
+                      icon: Icons.shield_outlined,
+                      iconColor: AppTheme.expenseRed,
+                      title: 'Intruder Security & Lock Audit',
+                      trailingText: profile.unacknowledgedSecurityCount > 0
+                          ? '${profile.unacknowledgedSecurityCount} new'
+                          : '${profile.securityEvents.length} logs',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const IntruderLogsScreen(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, indent: 60),
                     _SettingsRow(
                       icon: Icons.lock_outline_rounded,
                       iconColor: AppTheme.primaryPurple,

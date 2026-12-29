@@ -10,6 +10,8 @@ import 'package:finzy/models/budget_model.dart';
 import 'package:finzy/models/category_model.dart';
 import 'package:finzy/models/goal_model.dart';
 import 'package:finzy/models/quick_template_model.dart';
+import 'package:finzy/models/s24_studio_config.dart';
+import 'package:finzy/models/security_event_model.dart';
 import 'package:finzy/models/subscription_model.dart';
 import 'package:finzy/models/tag_model.dart';
 import 'package:finzy/models/transaction_model.dart';
@@ -67,6 +69,21 @@ class InMemoryProfileStore extends ProfileStore {
         themeKey: themeKey,
       ),
     );
+  }
+
+  @override
+  Future<void> updateS24Config(
+    S24StudioConfig next, {
+    String? balanceText,
+    String? todaySpentText,
+    String? safeSpendText,
+  }) async {
+    notifyListeners();
+  }
+
+  @override
+  Future<void> recordSecurityEvent(SecurityEventModel event) async {
+    notifyListeners();
   }
 }
 
@@ -434,6 +451,27 @@ void main() {
       final hash = PinLockService.hashPin('2468');
       expect(PinLockService.verifyPin('2468', hash), true);
       expect(PinLockService.verifyPin('1111', hash), false);
+    });
+
+    test('serializes S24StudioConfig & SecurityEventModel accurately', () {
+      const cfg = S24StudioConfig(
+        wallpaperMode: 'video',
+        chargingStyle: 'cyber',
+        clockFaceStyle: 'analog_minimal',
+        activeIconKey: 'emerald',
+        intruderSelfieEnabled: true,
+        failedPinThreshold: 5,
+      );
+      final restored = S24StudioConfig.fromJson(cfg.toJson());
+      expect(restored.wallpaperMode, 'video');
+      expect(restored.chargingStyle, 'cyber');
+      expect(restored.clockFaceStyle, 'analog_minimal');
+      expect(restored.activeIconKey, 'emerald');
+      expect(restored.intruderSelfieEnabled, true);
+      expect(restored.failedPinThreshold, 5);
+
+      final sec = SecurityEventModel(source: 'app_lock', attemptCount: 5);
+      expect(SecurityEventModel.fromMap(sec.toMap()).sourceLabel, 'Finzy App Lock');
     });
   });
 

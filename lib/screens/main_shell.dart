@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/services/device_customizer_service.dart';
 import '../core/theme/app_theme.dart';
 import 'add_transaction_sheet.dart';
 import 'add_udhar_sheet.dart';
 import 'analytics_screen.dart';
 import 'history_screen.dart';
 import 'home_screen.dart';
+import 's24_studio/intruder_logs_screen.dart';
+import 's24_studio/s24_studio_screen.dart';
 import 'settings_screen.dart';
 import 'udhar_screen.dart';
+import 'vouchers_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -18,6 +22,33 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handleInitialRoute());
+  }
+
+  Future<void> _handleInitialRoute() async {
+    final route = await DeviceCustomizerService.getInitialRoute();
+    if (!mounted || route == null) return;
+    switch (route) {
+      case 'add_transaction':
+        await showAddTransactionSheet(context);
+      case 'vouchers':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const VouchersScreen()),
+        );
+      case 's24_studio':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const S24StudioScreen()),
+        );
+      case 'intruder_logs':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const IntruderLogsScreen()),
+        );
+    }
+  }
 
   void _switchTab(int index) {
     setState(() => _currentIndex = index);
