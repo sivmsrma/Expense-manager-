@@ -101,23 +101,51 @@ class WallpaperApiService {
     return destFile.path;
   }
 
-  /// Saves a user-picked file into `wallpapers_custom/`.
-  static Future<String> importLocalFile(
-    String fileName,
-    Uint8List bytes,
-  ) async {
+  /// Saves a user-picked photo or MP4 video into Finzy's private `wallpapers_custom/`
+  /// directory so it stays available even if the user deletes the original file.
+  static Future<String> importLocalWallpaper({
+    required String fileName,
+    String? sourcePath,
+    Uint8List? bytes,
+  }) async {
     final docs = await getApplicationDocumentsDirectory();
     final dir = Directory(p.join(docs.path, 'wallpapers_custom'));
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
     final safeExt = p.extension(fileName).isEmpty ? '.jpg' : p.extension(fileName);
-    final dest = File(
-      p.join(dir.path, 'custom_${DateTime.now().millisecondsSinceEpoch}$safeExt'),
+    final base = p.basenameWithoutExtension(fileName).replaceAll(
+      RegExp(r'[^a-zA-Z0-9_-]'),
+      '_',
     );
-    await dest.writeAsBytes(bytes, flush: true);
+    final prefix = base.isEmpty ? 'wallpaper' : base;
+    final dest = File(
+      p.join(dir.path, '${prefix}_${DateTime.now().millisecondsSinceEpoch}$safeExt'),
+    );
+
+    if (sourcePath != null && await File(sourcePath).exists()) {
+      await File(sourcePath).copy(dest.path);
+    } else if (bytes != null) {
+      await dest.writeAsBytes(bytes, flush: true);
+    } else {
+      throw StateError('No file data available to import.');
+    }
     return dest.path;
   }
+
+  static Future<void> deleteCustomWallpaper(String filePath) async {
+    final file = File(filePath);
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
+
+  /// Legacy byte-based helper.
+  static Future<String> importLocalFile(
+    String fileName,
+    Uint8List bytes,
+  ) =>
+      importLocalWallpaper(fileName: fileName, bytes: bytes);
 
   /// Fetches HD or video wallpapers from configured free-source APIs
   /// (Wallhaven public SFW API by default, plus Pexels or custom manifest when configured).

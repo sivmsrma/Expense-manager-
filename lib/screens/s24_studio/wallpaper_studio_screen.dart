@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,20 +76,98 @@ class _WallpaperStudioScreenState extends State<WallpaperStudioScreen> {
     }
   }
 
-  Future<void> _importFromDevice() async {
+  Future<void> _importFromDevice({FileType fileType = FileType.media}) async {
     final picked = await FilePicker.pickFile(
-      dialogTitle: 'Select HD Photo or MP4 Live Wallpaper',
-      type: FileType.media,
+      dialogTitle: fileType == FileType.video
+          ? 'Upload Live Wallpaper Video (MP4)'
+          : fileType == FileType.image
+              ? 'Upload HD Photo Wallpaper'
+              : 'Select HD Photo or MP4 Live Wallpaper',
+      type: fileType,
     );
     if (picked == null || !mounted) return;
-    final bytes = await picked.readAsBytes();
-    await WallpaperApiService.importLocalFile(picked.name, bytes);
-    await _loadLocalAndBundled();
-    if (mounted) {
+
+    setState(() => _applying = true);
+    try {
+      Uint8List? bytes;
+      if (picked.path == null) {
+        bytes = await picked.readAsBytes();
+      }
+      final savedPath = await WallpaperApiService.importLocalWallpaper(
+        fileName: picked.name,
+        sourcePath: picked.path,
+        bytes: bytes,
+      );
+      await _loadLocalAndBundled();
+      if (!mounted) return;
+      final importedItem = _localCustom.firstWhere(
+        (w) => w.localFilePath == savedPath,
+        orElse: () => WallpaperItem(
+          id: 'local:$savedPath',
+          title: picked.name,
+          sourceKind: WallpaperSourceKind.local,
+          isVideo: picked.name.toLowerCase().endsWith('.mp4') ||
+              picked.name.toLowerCase().endsWith('.mov') ||
+              picked.name.toLowerCase().endsWith('.webm'),
+          localFilePath: savedPath,
+        ),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Imported "${picked.name}" into Wallpaper Studio.')),
+        SnackBar(
+          content: Text(
+            'Saved "${picked.name}" inside Finzy vault (safe even if deleted from device).',
+          ),
+          action: SnackBarAction(
+            label: 'Apply',
+            onPressed: () => _applyItem(importedItem),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upload failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _applying = false);
+    }
+  }
+
+  Future<void> _deleteLocalWallpaper(WallpaperItem item) async {
+    final path = item.localFilePath;
+    if (path == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove Saved Wallpaper?'),
+        content: Text(
+          'Delete "${item.title}" from Finzy\'s private wallpaper vault?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final profile = FinzyScope.of(context).profileStore;
+    await WallpaperApiService.deleteCustomWallpaper(path);
+    if (profile.s24Config.wallpaperSourcePath == path) {
+      await profile.updateS24Config(
+        profile.s24Config.copyWith(
+          wallpaperMode: 'aurora',
+          clearWallpaperSource: true,
+        ),
       );
     }
+    await _loadLocalAndBundled();
   }
 
   Future<void> _applyItem(WallpaperItem item) async {
@@ -326,22 +405,82 @@ class _WallpaperStudioScreenState extends State<WallpaperStudioScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+
+        // Private App Vault Upload Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppTheme.cardWhite,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: AppTheme.softCardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(
+                    Icons.cloud_upload_outlined,
+                    color: AppTheme.primaryPurple,
+                    size: 20,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Upload to App Vault',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Copies photos & MP4 live wallpapers into Finzy\'s private storage so they stay safe even if deleted from your device.',
+                style: TextStyle(fontSize: 12, color: AppTheme.textMuted, height: 1.35),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _applying
+                          ? null
+                          : () => _importFromDevice(fileType: FileType.video),
+                      icon: const Icon(Icons.videocam_outlined, size: 18),
+                      label: const Text('Live Video (MP4)'),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _applying
+                          ? null
+                          : () => _importFromDevice(fileType: FileType.image),
+                      icon: const Icon(Icons.photo_outlined, size: 18),
+                      label: const Text('HD Photo'),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 16),
 
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Bundled & Imported (${all.length})',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-            ),
-            TextButton.icon(
-              onPressed: _importFromDevice,
-              icon: const Icon(Icons.upload_file_rounded, size: 18),
-              label: const Text('Add File'),
-            ),
-          ],
+        Text(
+          'Saved & Bundled (${all.length})',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
         ),
+        const SizedBox(height: 10),
         if (all.isEmpty)
           Container(
             padding: const EdgeInsets.all(24),
@@ -350,7 +489,7 @@ class _WallpaperStudioScreenState extends State<WallpaperStudioScreen> {
               borderRadius: BorderRadius.circular(20),
             ),
             child: const Text(
-              'No custom wallpapers yet.\n\nDrop HD images into assets/wallpapers/images/ or looping MP4s into assets/wallpapers/live/ before building, or tap "Add File" above to import from your S24.',
+              'No saved wallpapers yet. Upload a Live Video (MP4) or HD Photo above — it stays stored inside Finzy even if you remove the original from your gallery.',
               style: TextStyle(fontSize: 13, color: AppTheme.textMuted, height: 1.4),
             ),
           )
@@ -368,6 +507,9 @@ class _WallpaperStudioScreenState extends State<WallpaperStudioScreen> {
             itemBuilder: (ctx, i) => _WallpaperTile(
               item: all[i],
               onTap: () => _applyItem(all[i]),
+              onDelete: all[i].sourceKind == WallpaperSourceKind.local
+                  ? () => _deleteLocalWallpaper(all[i])
+                  : null,
             ),
           ),
       ],
@@ -579,8 +721,13 @@ class _TabChip extends StatelessWidget {
 class _WallpaperTile extends StatelessWidget {
   final WallpaperItem item;
   final VoidCallback onTap;
+  final VoidCallback? onDelete;
 
-  const _WallpaperTile({required this.item, required this.onTap});
+  const _WallpaperTile({
+    required this.item,
+    required this.onTap,
+    this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -614,6 +761,27 @@ class _WallpaperTile extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             preview,
+            if (onDelete != null)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: Colors.black54,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onDelete,
+                    child: const Padding(
+                      padding: EdgeInsets.all(6),
+                      child: Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
               left: 0,
               right: 0,
