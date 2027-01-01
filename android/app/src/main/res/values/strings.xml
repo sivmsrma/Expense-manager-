@@ -5,6 +5,8 @@
     <string name="clock_widget_label">Finzy Clock Face</string>
     <string name="finance_widget_label">Finzy Quick Balance</string>
     <string name="countdown_widget_label">Finzy Goal &amp; Battery Ring</string>
+    <string name="music_widget_label">Finzy Music &amp; Media</string>
+    <string name="utility_widget_label">Finzy System &amp; Quote Hub</string>
     <string name="device_admin_label">Finzy Lock-Screen Monitor</string>
     <string name="device_admin_desc">Detects 5+ failed phone unlock attempts and logs timestamps locally for your security.</string>
     <string name="shortcut_add_expense">Add Expense</string>

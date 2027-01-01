@@ -1,7 +1,7 @@
 class S24StudioConfig {
   // Wallpaper & Live Wallpaper
   final String wallpaperMode; // 'aurora' | 'photo' | 'video'
-  final String? wallpaperSourcePath; // Local file or bundled asset copied to local path
+  final String? wallpaperSourcePath;
   final int primaryColorHex;
   final int secondaryColorHex;
   final bool parallaxEnabled;
@@ -14,14 +14,23 @@ class S24StudioConfig {
   final bool chargingAnimationEnabled;
   final bool chargingFullscreenOverlay;
   final String chargingStyle; // 'plasma' | 'liquid' | 'cyber' | 'aurora_edge'
-  final int chargingDisplaySeconds; // 10 | 20 | 0 (until tapped)
+  final int chargingDisplaySeconds; // 10 | 15 | 20 | 0
 
-  // Widgets & Clock Faces
-  final String clockFaceStyle; // 's24_stack' | 'analog_minimal' | 'flip_card' | 'finance_combo'
-  final String widgetThemeStyle; // 'glass' | 'amoled' | 'light' | 'gradient'
+  // KWGT + Pixel Widgets & Clock Faces
+  final String clockFaceStyle; // 's24_stack' | 'pixel_scallop' | 'pixel_clover' | 'analog_minimal' | 'flip_card' | 'finance_combo'
+  final String widgetShape; // 'squircle' | 'pill' | 'circle' | 'scallop' | 'clover'
+  final String widgetSizePreset; // 'compact_2x2' | 'medium_4x2' | 'large_4x3'
+  final String widgetThemeStyle; // 'glass' | 'amoled' | 'light' | 'gradient' | 'pixel_pastel'
   final String fontStyle; // 'sans' | 'rounded' | 'condensed' | 'mono'
   final double widgetOpacity;
+  final double widgetBorderWidth;
+  final bool widgetShadowEnabled;
+  final double widgetTextScale;
+  final bool use24HourClock;
+  final bool showDateOnWidget;
   final bool maskWidgetBalance;
+  final String musicWidgetStyle; // 'pixel_wave' | 'vinyl_card' | 'minimal_bar'
+  final String customQuote;
   final String countdownLabel;
   final int countdownDays;
 
@@ -49,10 +58,19 @@ class S24StudioConfig {
     this.chargingStyle = 'plasma',
     this.chargingDisplaySeconds = 15,
     this.clockFaceStyle = 's24_stack',
+    this.widgetShape = 'squircle',
+    this.widgetSizePreset = 'medium_4x2',
     this.widgetThemeStyle = 'glass',
     this.fontStyle = 'sans',
-    this.widgetOpacity = 0.88,
+    this.widgetOpacity = 0.90,
+    this.widgetBorderWidth = 1.5,
+    this.widgetShadowEnabled = true,
+    this.widgetTextScale = 1.0,
+    this.use24HourClock = false,
+    this.showDateOnWidget = true,
     this.maskWidgetBalance = false,
+    this.musicWidgetStyle = 'pixel_wave',
+    this.customQuote = 'Stay consistent, build wealth.',
     this.countdownLabel = 'Savings Target',
     this.countdownDays = 30,
     this.activeIconKey = 'default',
@@ -78,10 +96,19 @@ class S24StudioConfig {
     String? chargingStyle,
     int? chargingDisplaySeconds,
     String? clockFaceStyle,
+    String? widgetShape,
+    String? widgetSizePreset,
     String? widgetThemeStyle,
     String? fontStyle,
     double? widgetOpacity,
+    double? widgetBorderWidth,
+    bool? widgetShadowEnabled,
+    double? widgetTextScale,
+    bool? use24HourClock,
+    bool? showDateOnWidget,
     bool? maskWidgetBalance,
+    String? musicWidgetStyle,
+    String? customQuote,
     String? countdownLabel,
     int? countdownDays,
     String? activeIconKey,
@@ -113,10 +140,19 @@ class S24StudioConfig {
       chargingDisplaySeconds:
           chargingDisplaySeconds ?? this.chargingDisplaySeconds,
       clockFaceStyle: clockFaceStyle ?? this.clockFaceStyle,
+      widgetShape: widgetShape ?? this.widgetShape,
+      widgetSizePreset: widgetSizePreset ?? this.widgetSizePreset,
       widgetThemeStyle: widgetThemeStyle ?? this.widgetThemeStyle,
       fontStyle: fontStyle ?? this.fontStyle,
       widgetOpacity: widgetOpacity ?? this.widgetOpacity,
+      widgetBorderWidth: widgetBorderWidth ?? this.widgetBorderWidth,
+      widgetShadowEnabled: widgetShadowEnabled ?? this.widgetShadowEnabled,
+      widgetTextScale: widgetTextScale ?? this.widgetTextScale,
+      use24HourClock: use24HourClock ?? this.use24HourClock,
+      showDateOnWidget: showDateOnWidget ?? this.showDateOnWidget,
       maskWidgetBalance: maskWidgetBalance ?? this.maskWidgetBalance,
+      musicWidgetStyle: musicWidgetStyle ?? this.musicWidgetStyle,
+      customQuote: customQuote ?? this.customQuote,
       countdownLabel: countdownLabel ?? this.countdownLabel,
       countdownDays: countdownDays ?? this.countdownDays,
       activeIconKey: activeIconKey ?? this.activeIconKey,
@@ -144,10 +180,19 @@ class S24StudioConfig {
         'charging_style': chargingStyle,
         'charging_display_seconds': chargingDisplaySeconds,
         'clock_face_style': clockFaceStyle,
+        'widget_shape': widgetShape,
+        'widget_size_preset': widgetSizePreset,
         'widget_theme_style': widgetThemeStyle,
         'font_style': fontStyle,
         'widget_opacity': widgetOpacity,
+        'widget_border_width': widgetBorderWidth,
+        'widget_shadow_enabled': widgetShadowEnabled,
+        'widget_text_scale': widgetTextScale,
+        'use_24h_clock': use24HourClock,
+        'show_date_on_widget': showDateOnWidget,
         'mask_widget_balance': maskWidgetBalance,
+        'music_widget_style': musicWidgetStyle,
+        'custom_quote': customQuote,
         'countdown_label': countdownLabel,
         'countdown_days': countdownDays,
         'active_icon_key': activeIconKey,
@@ -180,10 +225,21 @@ class S24StudioConfig {
         chargingDisplaySeconds:
             (json['charging_display_seconds'] as num?)?.toInt() ?? 15,
         clockFaceStyle: json['clock_face_style'] as String? ?? 's24_stack',
+        widgetShape: json['widget_shape'] as String? ?? 'squircle',
+        widgetSizePreset: json['widget_size_preset'] as String? ?? 'medium_4x2',
         widgetThemeStyle: json['widget_theme_style'] as String? ?? 'glass',
         fontStyle: json['font_style'] as String? ?? 'sans',
-        widgetOpacity: (json['widget_opacity'] as num?)?.toDouble() ?? 0.88,
+        widgetOpacity: (json['widget_opacity'] as num?)?.toDouble() ?? 0.90,
+        widgetBorderWidth:
+            (json['widget_border_width'] as num?)?.toDouble() ?? 1.5,
+        widgetShadowEnabled: json['widget_shadow_enabled'] as bool? ?? true,
+        widgetTextScale: (json['widget_text_scale'] as num?)?.toDouble() ?? 1.0,
+        use24HourClock: json['use_24h_clock'] as bool? ?? false,
+        showDateOnWidget: json['show_date_on_widget'] as bool? ?? true,
         maskWidgetBalance: json['mask_widget_balance'] as bool? ?? false,
+        musicWidgetStyle: json['music_widget_style'] as String? ?? 'pixel_wave',
+        customQuote: json['custom_quote'] as String? ??
+            'Stay consistent, build wealth.',
         countdownLabel:
             json['countdown_label'] as String? ?? 'Savings Target',
         countdownDays: (json['countdown_days'] as num?)?.toInt() ?? 30,

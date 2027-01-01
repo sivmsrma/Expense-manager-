@@ -168,6 +168,41 @@
                 android:resource="@xml/finzy_countdown_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".FinzyMusicWidgetProvider"
+            android:exported="true"
+            android:label="@string/music_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/finzy_music_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".FinzyUtilityWidgetProvider"
+            android:exported="true"
+            android:label="@string/utility_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/finzy_utility_widget_info" />
+        </receiver>
+
+        <!-- Media Session Listener for Live Music Widget -->
+        <service
+            android:name=".FinzyMediaListenerService"
+            android:exported="true"
+            android:label="Finzy Music Widget Sync"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Quick Settings Panel Tile -->
         <service
             android:name=".FinzyQuickTileService"

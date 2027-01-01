@@ -739,6 +739,7 @@ class _WallpaperTile extends StatelessWidget {
     } else if (item.thumbUrl != null) {
       preview = Image.network(
         item.thumbUrl!,
+        headers: WallpaperApiService.imageRequestHeaders,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => const Center(
           child: Icon(Icons.broken_image_outlined, color: AppTheme.textMuted),

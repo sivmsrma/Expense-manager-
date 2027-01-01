@@ -149,6 +149,25 @@ class DeviceCustomizerService {
     } catch (_) {}
   }
 
+  static Future<bool> hasNotificationListenerPermission() async {
+    if (!isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'hasNotificationListenerPermission',
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> openNotificationListenerSettings() async {
+    if (!isAndroid) return;
+    try {
+      await _channel.invokeMethod('openNotificationListenerSettings');
+    } catch (_) {}
+  }
+
   static Future<bool> switchAppIcon(String iconKey) async {
     if (!isAndroid) return false;
     try {

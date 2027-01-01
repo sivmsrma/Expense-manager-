@@ -114,6 +114,8 @@ class MainActivity : FlutterFragmentActivity() {
                         val cls = when (kind) {
                             "finance" -> FinzyFinanceWidgetProvider::class.java
                             "countdown" -> FinzyCountdownWidgetProvider::class.java
+                            "music" -> FinzyMusicWidgetProvider::class.java
+                            "utility" -> FinzyUtilityWidgetProvider::class.java
                             else -> FinzyClockWidgetProvider::class.java
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -126,6 +128,17 @@ class MainActivity : FlutterFragmentActivity() {
                                 result.success(false)
                             }
                         } else {
+                            result.success(false)
+                        }
+                    }
+                    "hasNotificationListenerPermission" -> {
+                        result.success(FinzyMediaListenerService.isNotificationAccessEnabled(this))
+                    }
+                    "openNotificationListenerSettings" -> {
+                        try {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            result.success(true)
+                        } catch (_: Exception) {
                             result.success(false)
                         }
                     }
@@ -214,6 +227,8 @@ class MainActivity : FlutterFragmentActivity() {
         FinzyClockWidgetProvider.refresh(this)
         FinzyFinanceWidgetProvider.refresh(this)
         FinzyCountdownWidgetProvider.refresh(this)
+        FinzyMusicWidgetProvider.refresh(this)
+        FinzyUtilityWidgetProvider.refresh(this)
     }
 
     private fun applyAppIconAlias(key: String): Boolean {

@@ -10,6 +10,10 @@ import '../../models/wallpaper_item.dart';
 import '../config/wallpaper_api_config.dart';
 
 class WallpaperApiService {
+  static const Map<String, String> imageRequestHeaders = {
+    'User-Agent': 'FinzyApp/1.0 (Android; S24 Studio)',
+  };
+
   static const List<String> _imageExtensions = [
     '.jpg',
     '.jpeg',
@@ -153,22 +157,27 @@ class WallpaperApiService {
     String query = 'minimal abstract amoled',
     bool videosOnly = false,
   }) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 12)
+      ..userAgent = 'FinzyApp/1.0 (Android; S24 Studio)';
     try {
       if (WallpaperApiConfig.hasCustomManifest) {
         return await _fetchFromCustomManifest(client);
       }
       if (WallpaperApiConfig.hasPexelsKey) {
-        return await _fetchFromPexels(
+        final pexels = await _fetchFromPexels(
           client,
           query: query,
           videosOnly: videosOnly,
         );
+        if (pexels.isNotEmpty) return pexels;
       }
       if (videosOnly) {
         return const [];
       }
-      return await _fetchFromWallhaven(client, query: query);
+      final wallhaven = await _fetchFromWallhaven(client, query: query);
+      if (wallhaven.isNotEmpty) return wallhaven;
+      return await _fetchFromPicsum(client);
     } finally {
       client.close();
     }
@@ -178,42 +187,81 @@ class WallpaperApiService {
     HttpClient client, {
     required String query,
   }) async {
-    final uri = Uri.parse(WallpaperApiConfig.wallhavenSearchEndpoint).replace(
-      queryParameters: {
-        'q': query,
-        'purity': '100', // SFW only
-        'sorting': 'toplist',
-        'atleast': '1080x1920',
-      },
-    );
-    final req = await client.getUrl(uri);
-    final res = await req.close();
-    if (res.statusCode != 200) return const [];
-    final raw = await utf8.decoder.bind(res).join();
-    final decoded = jsonDecode(raw);
-    if (decoded is! Map || decoded['data'] is! List) return const [];
+    Future<List<WallpaperItem>> runQuery(Map<String, String> params) async {
+      final uri = Uri.parse(WallpaperApiConfig.wallhavenSearchEndpoint)
+          .replace(queryParameters: params);
+      final req = await client.getUrl(uri);
+      req.headers.set('User-Agent', 'FinzyApp/1.0 (Android; S24 Studio)');
+      req.headers.set('Accept', 'application/json');
+      final res = await req.close();
+      if (res.statusCode != 200) return const [];
+      final raw = await utf8.decoder.bind(res).join();
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map || decoded['data'] is! List) return const [];
 
-    final list = <WallpaperItem>[];
-    for (final rawItem in (decoded['data'] as List).whereType<Map>()) {
-      final id = rawItem['id']?.toString() ?? '';
-      final fullUrl = rawItem['path'] as String?;
-      final thumbs = rawItem['thumbs'] as Map?;
-      final thumbUrl =
-          (thumbs?['large'] ?? thumbs?['original'] ?? fullUrl) as String?;
-      if (fullUrl == null || thumbUrl == null) continue;
-      list.add(
-        WallpaperItem(
-          id: 'wallhaven:$id',
-          title: 'Wallhaven #$id',
+      final list = <WallpaperItem>[];
+      for (final rawItem in (decoded['data'] as List).whereType<Map>()) {
+        final id = rawItem['id']?.toString() ?? '';
+        final fullUrl = rawItem['path'] as String?;
+        final thumbs = rawItem['thumbs'] as Map?;
+        final thumbUrl =
+            (thumbs?['large'] ?? thumbs?['original'] ?? fullUrl) as String?;
+        if (fullUrl == null || thumbUrl == null) continue;
+        list.add(
+          WallpaperItem(
+            id: 'wallhaven:$id',
+            title: 'Wallhaven #$id',
+            sourceKind: WallpaperSourceKind.remote,
+            isVideo: false,
+            thumbUrl: thumbUrl,
+            fullUrl: fullUrl,
+            category: (rawItem['category'] as String?) ?? 'HD',
+          ),
+        );
+      }
+      return list;
+    }
+
+    final portrait = await runQuery({
+      'q': query,
+      'purity': '100',
+      'sorting': 'relevance',
+      'ratios': '9x16,10x16,9x18',
+    });
+    if (portrait.isNotEmpty) return portrait;
+
+    return runQuery({
+      'q': query,
+      'purity': '100',
+      'sorting': 'toplist',
+    });
+  }
+
+  static Future<List<WallpaperItem>> _fetchFromPicsum(HttpClient client) async {
+    try {
+      final uri = Uri.parse('https://picsum.photos/v2/list?page=1&limit=24');
+      final req = await client.getUrl(uri);
+      final res = await req.close();
+      if (res.statusCode != 200) return const [];
+      final raw = await utf8.decoder.bind(res).join();
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded.whereType<Map>().map((m) {
+        final id = m['id']?.toString() ?? '0';
+        final author = (m['author'] as String?) ?? 'Picsum HD';
+        return WallpaperItem(
+          id: 'picsum:$id',
+          title: author,
           sourceKind: WallpaperSourceKind.remote,
           isVideo: false,
-          thumbUrl: thumbUrl,
-          fullUrl: fullUrl,
-          category: (rawItem['category'] as String?) ?? 'HD',
-        ),
-      );
+          thumbUrl: 'https://picsum.photos/id/$id/540/960',
+          fullUrl: 'https://picsum.photos/id/$id/1440/3120',
+          category: 'Curated HD',
+        );
+      }).toList();
+    } catch (_) {
+      return const [];
     }
-    return list;
   }
 
   static Future<List<WallpaperItem>> _fetchFromPexels(

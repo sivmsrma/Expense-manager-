@@ -31,10 +31,19 @@ object NativePrefs {
         (args["charging_display_seconds"] as? Number)?.let { editor.putInt("charging_display_seconds", it.toInt()) }
 
         (args["clock_face_style"] as? String)?.let { editor.putString("clock_face_style", it) }
+        (args["widget_shape"] as? String)?.let { editor.putString("widget_shape", it) }
+        (args["widget_size_preset"] as? String)?.let { editor.putString("widget_size_preset", it) }
         (args["widget_theme_style"] as? String)?.let { editor.putString("widget_theme_style", it) }
         (args["font_style"] as? String)?.let { editor.putString("font_style", it) }
         (args["widget_opacity"] as? Number)?.let { editor.putFloat("widget_opacity", it.toFloat()) }
+        (args["widget_border_width"] as? Number)?.let { editor.putFloat("widget_border_width", it.toFloat()) }
+        (args["widget_shadow_enabled"] as? Boolean)?.let { editor.putBoolean("widget_shadow_enabled", it) }
+        (args["widget_text_scale"] as? Number)?.let { editor.putFloat("widget_text_scale", it.toFloat()) }
+        (args["use_24h_clock"] as? Boolean)?.let { editor.putBoolean("use_24h_clock", it) }
+        (args["show_date_on_widget"] as? Boolean)?.let { editor.putBoolean("show_date_on_widget", it) }
         (args["mask_widget_balance"] as? Boolean)?.let { editor.putBoolean("mask_widget_balance", it) }
+        (args["music_widget_style"] as? String)?.let { editor.putString("music_widget_style", it) }
+        (args["custom_quote"] as? String)?.let { editor.putString("custom_quote", it) }
         (args["countdown_label"] as? String)?.let { editor.putString("countdown_label", it) }
         (args["countdown_days"] as? Number)?.let { editor.putInt("countdown_days", it.toInt()) }
 
@@ -48,6 +57,14 @@ object NativePrefs {
         (args["today_spent_text"] as? String)?.let { editor.putString("today_spent_text", it) }
         (args["safe_spend_text"] as? String)?.let { editor.putString("safe_spend_text", it) }
         editor.apply()
+    }
+
+    fun saveMediaState(context: Context, title: String, artist: String, isPlaying: Boolean) {
+        prefs(context).edit()
+            .putString("media_title", title)
+            .putString("media_artist", artist)
+            .putBoolean("media_playing", isPlaying)
+            .apply()
     }
 
     fun appendDeviceLockAlert(context: Context, attempts: Int, timestampIso: String) {
