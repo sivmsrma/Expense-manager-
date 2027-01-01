@@ -204,6 +204,29 @@ class MainActivity : FlutterFragmentActivity() {
                     "consumePendingDeviceLockAlerts" -> {
                         result.success(NativePrefs.consumeDeviceLockAlerts(this))
                     }
+                    "getInstalledApps" -> {
+                        Thread {
+                            val apps = IconPackHelper.getLaunchableApps(applicationContext)
+                            runOnUiThread { result.success(apps) }
+                        }.start()
+                    }
+                    "pinThemedAppShortcut" -> {
+                        val pkg = call.argument<String>("package")
+                        val label = call.argument<String>("label") ?: "App"
+                        val packKey = call.argument<String>("pack_key") ?: "nothing"
+                        if (pkg == null) {
+                            result.success(false)
+                        } else {
+                            result.success(
+                                IconPackHelper.pinThemedAppShortcut(
+                                    applicationContext,
+                                    pkg,
+                                    label,
+                                    packKey
+                                )
+                            )
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -234,6 +257,11 @@ class MainActivity : FlutterFragmentActivity() {
     private fun applyAppIconAlias(key: String): Boolean {
         val aliases = mapOf(
             "default" to "com.shivam.finzy.finzy.MainActivityDefault",
+            "nothing" to "com.shivam.finzy.finzy.MainActivityNothing",
+            "pixel" to "com.shivam.finzy.finzy.MainActivityPixel",
+            "monochrome" to "com.shivam.finzy.finzy.MainActivityMonochrome",
+            "neon" to "com.shivam.finzy.finzy.MainActivityNeon",
+            "glass" to "com.shivam.finzy.finzy.MainActivityGlass",
             "dark" to "com.shivam.finzy.finzy.MainActivityDark",
             "emerald" to "com.shivam.finzy.finzy.MainActivityEmerald",
             "gold" to "com.shivam.finzy.finzy.MainActivityGold",

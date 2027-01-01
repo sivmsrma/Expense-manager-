@@ -202,7 +202,7 @@ class S24StudioScreen extends StatelessWidget {
                 icon: Icons.apps_rounded,
                 color: AppTheme.primaryCoral,
                 title: 'App Icons',
-                subtitle: '5 launcher icon styles',
+                subtitle: '10 packs & Home shortcuts',
                 badge: config.activeIconKey.toUpperCase(),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(

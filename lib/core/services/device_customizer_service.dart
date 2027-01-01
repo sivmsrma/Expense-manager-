@@ -180,6 +180,44 @@ class DeviceCustomizerService {
     }
   }
 
+  static Future<List<Map<String, String>>> getInstalledApps() async {
+    if (!isAndroid) return const [];
+    try {
+      final raw = await _channel.invokeMethod<List<dynamic>>('getInstalledApps');
+      if (raw == null) return const [];
+      return raw
+          .whereType<Map>()
+          .map(
+            (e) => {
+              'package': e['package']?.toString() ?? '',
+              'label': e['label']?.toString() ?? '',
+            },
+          )
+          .where((e) => e['package']!.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<bool> pinThemedAppShortcut({
+    required String packageName,
+    required String label,
+    required String packKey,
+  }) async {
+    if (!isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('pinThemedAppShortcut', {
+            'package': packageName,
+            'label': label,
+            'pack_key': packKey,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> hasCameraPermission() async {
     if (!isAndroid) return false;
     try {
